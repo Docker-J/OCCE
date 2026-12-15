@@ -12,6 +12,7 @@ import images from "./images.routes.js";
 import attendance from "./attendance.routes.js";
 import bible291 from "./bible291.routes.js";
 import admin from "./admin.routes.js";
+import youtube from "./youtube.routes.js";
 
 /**
  * Composite API Router
@@ -31,5 +32,6 @@ apiRouter.route("/images", images);
 apiRouter.route("/attendance", attendance);
 apiRouter.route("/bible291", bible291);
 apiRouter.route("/admin", admin);
+apiRouter.route("/youtube", youtube);
 
 export default apiRouter;
