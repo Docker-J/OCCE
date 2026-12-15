@@ -1,10 +1,40 @@
 import React, { useState, useEffect, useCallback } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
-import { Avatar, Paper } from "@mui/material";
+import { IconButton } from "@mui/material";
 import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import "./CustomCarousel.css";
+
+const getArrowButtonSx = (side, isDisabled) => ({
+  position: "absolute",
+  top: "50%",
+  [side]: 16,
+  transform: "translateY(-50%)",
+  zIndex: 3,
+  width: 40,
+  height: 40,
+  backgroundColor: "rgba(255, 255, 255, 0.9)",
+  backdropFilter: "blur(8px)",
+  color: "#1e293b",
+  boxShadow: 4,
+  opacity: isDisabled ? 0.3 : 0.85,
+  transition: "all 0.2s ease",
+  "&:hover": {
+    opacity: isDisabled ? 0.3 : 1,
+    backgroundColor: "#ffffff",
+    boxShadow: "0 6px 16px rgba(0,0,0,0.15)",
+  },
+  "&.Mui-disabled": {
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    color: "#1e293b",
+    opacity: 0.3,
+  },
+  "&:focus-visible": {
+    outline: "2px solid #0f172a",
+    outlineOffset: 2,
+  },
+});
 
 const CustomCarousel = ({
   children,
@@ -155,77 +185,45 @@ const CustomCarousel = ({
 
       {showArrows && slides.length > 1 && (
         <>
-          <Avatar
-            component={Paper}
-            elevation={4}
-            sx={{
-              position: "absolute",
-              top: "50%",
-              left: 16,
-              transform: "translateY(-50%)",
-              zIndex: 3,
-              backgroundColor: "rgba(255, 255, 255, 0.9)",
-              backdropFilter: "blur(8px)",
-              color: "#1e293b",
-              opacity: prevBtnDisabled && !loop ? 0.3 : 0.85,
-              cursor: prevBtnDisabled && !loop ? "default" : "pointer",
-              transition: "all 0.2s ease",
-              "&:hover": {
-                opacity: 1,
-                backgroundColor: "#ffffff",
-                boxShadow: "0 6px 16px rgba(0,0,0,0.15)",
-              },
-            }}
+          <IconButton
+            type="button"
+            aria-label="이전 슬라이드"
+            disabled={prevBtnDisabled && !loop}
+            sx={getArrowButtonSx("left", prevBtnDisabled && !loop)}
             onClick={scrollPrev}
           >
             <NavigateBeforeIcon sx={{ width: 32, height: 32 }} />
-          </Avatar>
+          </IconButton>
 
-          <Avatar
-            component={Paper}
-            elevation={4}
-            sx={{
-              position: "absolute",
-              top: "50%",
-              right: 16,
-              transform: "translateY(-50%)",
-              zIndex: 3,
-              backgroundColor: "rgba(255, 255, 255, 0.9)",
-              backdropFilter: "blur(8px)",
-              color: "#1e293b",
-              opacity: nextBtnDisabled && !loop ? 0.3 : 0.85,
-              cursor: nextBtnDisabled && !loop ? "default" : "pointer",
-              transition: "all 0.2s ease",
-              "&:hover": {
-                opacity: 1,
-                backgroundColor: "#ffffff",
-                boxShadow: "0 6px 16px rgba(0,0,0,0.15)",
-              },
-            }}
+          <IconButton
+            type="button"
+            aria-label="다음 슬라이드"
+            disabled={nextBtnDisabled && !loop}
+            sx={getArrowButtonSx("right", nextBtnDisabled && !loop)}
             onClick={scrollNext}
           >
             <NavigateNextIcon sx={{ width: 32, height: 32 }} />
-          </Avatar>
+          </IconButton>
         </>
       )}
 
       {showDots && scrollSnaps.length > 1 && (
         <div
           className="embla__dots"
+          role="group"
+          aria-label="슬라이드 인디케이터"
           style={dotColor ? { "--embla-dot-active": dotColor } : undefined}
         >
           {scrollSnaps.map((_, index) => {
             const isSelected = index === selectedIndex;
             return (
-              <span
+              <button
                 key={index}
+                type="button"
+                aria-label={`${index + 1}번 슬라이드로 이동`}
+                aria-current={isSelected ? "true" : undefined}
                 onClick={() => scrollTo(index)}
                 className={`embla__dot ${isSelected ? "embla__dot--selected" : ""}`}
-                style={
-                  isSelected && dotColor
-                    ? { backgroundColor: dotColor }
-                    : undefined
-                }
               />
             );
           })}
