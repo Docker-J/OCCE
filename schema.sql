@@ -53,4 +53,25 @@ CREATE TABLE IF NOT EXISTS MeditationON (
 
 CREATE INDEX IF NOT EXISTS idx_meditationon_timestamp ON MeditationON(timestamp DESC, id DESC);
 
+CREATE TABLE IF NOT EXISTS garden_gathering_reports (
+  id TEXT PRIMARY KEY,
+  garden_name TEXT NOT NULL,
+  date TEXT NOT NULL,
+  time TEXT DEFAULT '',
+  location TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  attendees TEXT NOT NULL DEFAULT '[]',
+  absentees TEXT NOT NULL DEFAULT '[]',
+  attendee_count INTEGER NOT NULL DEFAULT 0,
+  total_count INTEGER NOT NULL DEFAULT 0,
+  submitted_by TEXT DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(garden_name, date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_garden_gathering_reports_date ON garden_gathering_reports(date DESC, garden_name);
+CREATE INDEX IF NOT EXISTS idx_garden_gathering_reports_garden_date ON garden_gathering_reports(garden_name, date DESC);
+
+
 

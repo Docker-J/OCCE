@@ -69,3 +69,27 @@ export const getAdminGardenAttendanceDetail = async (gardenName, date) => {
   );
   return res.data;
 };
+
+/**
+ * Fetch garden gathering reports (Staff-only)
+ * @param {object} [params]
+ * @param {string} [params.month='all'] - YYYY-MM or 'all'
+ * @param {string} [params.garden='all'] - Garden name or 'all'
+ */
+export const getAdminGatherings = async ({ month = "all", garden = "all" } = {}) => {
+  const res = await axios.get("/api/admin/gatherings", {
+    params: { month, garden },
+  });
+  return res.data;
+};
+
+/**
+ * Delete a garden gathering report by ID (Staff-only)
+ * @param {string} id
+ */
+export const deleteAdminGathering = async (id) => {
+  const res = await axios.delete(
+    `/api/admin/gatherings/${encodeURIComponent(id)}`,
+  );
+  return res.data;
+};

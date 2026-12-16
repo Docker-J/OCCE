@@ -14,6 +14,10 @@ import {
   getAttendanceStatsController,
   getGardenAttendanceDetailController,
 } from "../controller/adminAttendance.controller.js";
+import {
+  listAdminGatheringsController,
+  deleteAdminGatheringController,
+} from "../controller/adminGathering.controller.js";
 
 const router = new Hono();
 
@@ -22,6 +26,9 @@ router.use("/users*", authStaff);
 
 // Attendance administration & analytics (Accessible by Staff and Garden Keepers)
 router.use("/attendance*", authLeader);
+
+// Garden gathering reports viewer (strictly requires Staff authorization)
+router.use("/gatherings*", authStaff);
 
 // User membership management
 router.get("/users", listUsersController);
@@ -60,6 +67,14 @@ router.get(
     },
   }),
   getGardenAttendanceDetailController
+);
+
+// Garden gathering reports management
+router.get("/gatherings", listAdminGatheringsController);
+router.delete(
+  "/gatherings/:id",
+  validateParam({ id: { required: true } }),
+  deleteAdminGatheringController
 );
 
 export default router;

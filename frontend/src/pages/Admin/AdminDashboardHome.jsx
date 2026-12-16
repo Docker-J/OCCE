@@ -22,6 +22,7 @@ import {
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import BarChartOutlinedIcon from "@mui/icons-material/BarChartOutlined";
 import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
+import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
 import useAuthStore from "../../store/useAuthStore";
@@ -59,6 +60,19 @@ export default function AdminDashboardHome() {
       bgColor: "#fff7ed",
       borderColor: "#fed7aa",
       actionText: "대시보드 보기",
+    },
+    {
+      id: "gatherings",
+      title: "정원 모임 보고 열람",
+      engTitle: "Garden Gathering Reports",
+      description: "각 정원의 모임 일시, 장소, 참석자 및 나눔·기도제목을 한눈에 열람하고 관리합니다.",
+      path: "/admin/gatherings",
+      icon: <ForumOutlinedIcon sx={{ fontSize: "1.8rem" }} />,
+      tag: "스태프 전용",
+      themeColor: "#0f766e",
+      bgColor: "#f0fdfa",
+      borderColor: "#99f6e4",
+      actionText: "보고서 열람하기",
     },
     {
       id: "sunday-report",
@@ -102,6 +116,19 @@ export default function AdminDashboardHome() {
       bgColor: "#fff7ed",
       borderColor: "#fed7aa",
       actionText: "대시보드 보기",
+    },
+    {
+      id: "gatherings",
+      title: "정원 모임 보고 열람",
+      engTitle: "Garden Gathering Reports",
+      description: "각 정원의 모임 일시, 장소, 참석자 및 나눔·기도제목을 한눈에 열람하고 관리합니다.",
+      path: "/admin/gatherings",
+      icon: <ForumOutlinedIcon sx={{ fontSize: "1.8rem" }} />,
+      tag: "스태프 전용",
+      themeColor: "#0f766e",
+      bgColor: "#f0fdfa",
+      borderColor: "#99f6e4",
+      actionText: "보고서 열람하기",
     },
     {
       id: "sunday-report",

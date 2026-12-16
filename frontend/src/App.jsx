@@ -207,6 +207,10 @@ const router = createBrowserRouter([
             path: "attendance",
             lazy: lazyRetry(async () => ({ Component: (await import("./pages/Admin/AttendanceDashboardPage")).default })),
           },
+          {
+            path: "gatherings",
+            lazy: lazyRetry(async () => ({ Component: (await import("./pages/Admin/GatheringReportsPage")).default })),
+          },
         ],
       },
       {
