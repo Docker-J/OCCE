@@ -123,6 +123,60 @@ export const signInController = async (c) => {
       }
     }
 
+    // Link cognito_sub and ensure is_registered = 1 in D1
+    if (env?.DB && payload?.sub && cleanPhone) {
+      try {
+        const clean10 = cleanPhone;
+        const clean11 = "1" + clean10;
+
+        let memberName = "";
+        if (idToken) {
+          try {
+            const idPayload = JSON.parse(
+              Buffer.from(idToken.split(".")[1], "base64").toString("utf-8"),
+            );
+            memberName = (idPayload.name || "").trim();
+          } catch (e) {
+            console.warn("Could not parse idToken payload for name:", e);
+          }
+        }
+
+        if (memberName) {
+          c.executionCtx?.waitUntil?.(
+            env.DB.prepare(
+              `UPDATE church_members
+               SET is_registered = 1, cognito_sub = ?
+               WHERE name = ? AND (phone_clean = ? OR phone_clean = ?) AND status != 'REMOVED'`,
+            )
+              .bind(payload.sub, memberName, clean10, clean11)
+              .run()
+              .catch(() => {}),
+          );
+        } else {
+          c.executionCtx?.waitUntil?.(
+            (async () => {
+              const matchedMembers = await env.DB.prepare(
+                `SELECT id FROM church_members
+                 WHERE (phone_clean = ? OR phone_clean = ?) AND status != 'REMOVED'`,
+              )
+                .bind(clean10, clean11)
+                .all();
+
+              if (matchedMembers?.results?.length === 1) {
+                await env.DB.prepare(
+                  "UPDATE church_members SET is_registered = 1, cognito_sub = ? WHERE id = ?",
+                )
+                  .bind(payload.sub, matchedMembers.results[0].id)
+                  .run();
+              }
+            })().catch(() => {}),
+          );
+        }
+      } catch (linkErr) {
+        console.warn("Could not link member cognito_sub in D1:", linkErr.message);
+      }
+    }
+
     return c.json({
       accessToken: accessToken,
       idToken: idToken,
@@ -288,6 +342,25 @@ const checkUserInSheet = async (env, name, phone) => {
   return matchFound;
 };
 
+export const verifyMemberInD1 = async (env, name, phone) => {
+  const clean10 = normalizePhone(phone);
+  const clean11 = "1" + clean10;
+  const trimmedName = String(name || "").trim();
+
+  if (!trimmedName || !clean10) return null;
+
+  const member = await env.DB.prepare(
+    `SELECT id, name, phone_clean, status
+     FROM church_members
+     WHERE name = ? AND (phone_clean = ? OR phone_clean = ?) AND status != 'REMOVED'
+     LIMIT 1`,
+  )
+    .bind(trimmedName, clean10, clean11)
+    .first();
+
+  return member || null;
+};
+
 export const signUpController = async (c) => {
   const body = c.req.valid("json");
   const env = c.env;
@@ -295,13 +368,31 @@ export const signUpController = async (c) => {
   const cleanName = String(body.name || "").trim();
 
   try {
-    const member = await checkUserInSheet(env, cleanName, cleanPhone);
+    let member = null;
+    let useD1 = false;
+
+    if (env?.DB) {
+      try {
+        const hasD1Members = await env.DB.prepare(
+          "SELECT 1 FROM church_members WHERE status != 'REMOVED' LIMIT 1",
+        ).first();
+        useD1 = Boolean(hasD1Members);
+      } catch {
+        useD1 = false;
+      }
+    }
+
+    if (useD1) {
+      member = await verifyMemberInD1(env, cleanName, cleanPhone);
+    } else {
+      member = await checkUserInSheet(env, cleanName, cleanPhone);
+    }
 
     if (!member) {
       return c.json({ error: "NonMemberException" }, 403);
     }
 
-    console.log("Member verified, proceeding to Cognito...");
+    console.log(`Member verified via ${useD1 ? "D1" : "Sheet"}, proceeding to Cognito...`);
   } catch (err) {
     console.error("Authorization check failed:", err);
     return c.json({ error: "InternalServerError" }, 500);
@@ -358,6 +449,67 @@ export const confirmSignUpController = async (c) => {
 
   try {
     await cognitoClient.send(command);
+
+    if (env?.DB && cleanPhone) {
+      try {
+        const clean10 = cleanPhone;
+        const clean11 = "1" + clean10;
+        let memberName = String(body.name || "").trim();
+
+        c.executionCtx?.waitUntil?.(
+          (async () => {
+            if (!memberName) {
+              try {
+                const userData = await cognitoClient.send(
+                  new AdminGetUserCommand({
+                    UserPoolId: env.AWS_COGNITO_USER_POOL_ID,
+                    Username: "+1" + clean10,
+                  }),
+                );
+                const nameAttr = userData.UserAttributes?.find(
+                  (a) => a.Name === "name",
+                );
+                if (nameAttr?.Value) {
+                  memberName = nameAttr.Value.trim();
+                }
+              } catch (e) {
+                console.warn(
+                  "Could not fetch user name from Cognito during confirmSignUp:",
+                  e.message,
+                );
+              }
+            }
+
+            if (memberName) {
+              await env.DB.prepare(
+                `UPDATE church_members
+                 SET is_registered = 1
+                 WHERE name = ? AND (phone_clean = ? OR phone_clean = ?) AND status != 'REMOVED'`,
+              )
+                .bind(memberName, clean10, clean11)
+                .run();
+            } else {
+              const matched = await env.DB.prepare(
+                `SELECT id FROM church_members
+                 WHERE (phone_clean = ? OR phone_clean = ?) AND status != 'REMOVED'`,
+              )
+                .bind(clean10, clean11)
+                .all();
+              if (matched?.results?.length === 1) {
+                await env.DB.prepare(
+                  "UPDATE church_members SET is_registered = 1 WHERE id = ?",
+                )
+                  .bind(matched.results[0].id)
+                  .run();
+              }
+            }
+          })().catch(() => {}),
+        );
+      } catch (dbErr) {
+        console.warn("Could not mark member as is_registered in D1:", dbErr.message);
+      }
+    }
+
     return c.json({ success: true });
   } catch (error) {
     return c.json(
@@ -508,6 +660,67 @@ export const confirmForgotPasswordController = async (c) => {
 
   try {
     await cognitoClient.send(command);
+
+    if (env?.DB && cleanPhone) {
+      try {
+        const clean10 = cleanPhone;
+        const clean11 = "1" + clean10;
+        let memberName = String(body.name || "").trim();
+
+        c.executionCtx?.waitUntil?.(
+          (async () => {
+            if (!memberName) {
+              try {
+                const userData = await cognitoClient.send(
+                  new AdminGetUserCommand({
+                    UserPoolId: env.AWS_COGNITO_USER_POOL_ID,
+                    Username: "+1" + clean10,
+                  }),
+                );
+                const nameAttr = userData.UserAttributes?.find(
+                  (a) => a.Name === "name",
+                );
+                if (nameAttr?.Value) {
+                  memberName = nameAttr.Value.trim();
+                }
+              } catch (e) {
+                console.warn(
+                  "Could not fetch user name from Cognito during confirmSignUp:",
+                  e.message,
+                );
+              }
+            }
+
+            if (memberName) {
+              await env.DB.prepare(
+                `UPDATE church_members
+                 SET is_registered = 1
+                 WHERE name = ? AND (phone_clean = ? OR phone_clean = ?) AND status != 'REMOVED'`,
+              )
+                .bind(memberName, clean10, clean11)
+                .run();
+            } else {
+              const matched = await env.DB.prepare(
+                `SELECT id FROM church_members
+                 WHERE (phone_clean = ? OR phone_clean = ?) AND status != 'REMOVED'`,
+              )
+                .bind(clean10, clean11)
+                .all();
+              if (matched?.results?.length === 1) {
+                await env.DB.prepare(
+                  "UPDATE church_members SET is_registered = 1 WHERE id = ?",
+                )
+                  .bind(matched.results[0].id)
+                  .run();
+              }
+            }
+          })().catch(() => {}),
+        );
+      } catch (dbErr) {
+        console.warn("Could not mark member as is_registered in D1:", dbErr.message);
+      }
+    }
+
     return c.json({ success: true });
   } catch (error) {
     return c.json(
