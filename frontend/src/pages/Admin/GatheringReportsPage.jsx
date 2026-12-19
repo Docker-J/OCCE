@@ -27,7 +27,6 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import EventAvailableOutlinedIcon from "@mui/icons-material/EventAvailableOutlined";
-import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 
 import useAuthStore from "../../store/useAuthStore";
@@ -37,6 +36,25 @@ import useSnackbar from "../../util/useSnackbar";
 import { getAdminGatherings, deleteAdminGathering } from "../../api/admin";
 import { TITLE_BG_STYLE } from "./utils/memberUtils";
 import GatheringReportDetailModal from "./components/GatheringReportDetailModal";
+import ButtonMonthPicker from "../../common/ButtonMonthPicker";
+
+const MIN_MONTH_DATE = new Date(2026, 7, 1);
+
+const parseMonthStrToDate = (monthStr) => {
+  if (!monthStr || monthStr === "all") return null;
+  const [y, m] = monthStr.split("-");
+  const year = Number(y);
+  const monthIdx = Number(m) - 1;
+  if (!Number.isInteger(year) || !Number.isInteger(monthIdx) || monthIdx < 0 || monthIdx > 11) {
+    return null;
+  }
+  return new Date(year, monthIdx, 1);
+};
+
+const formatDateToMonthStr = (date) => {
+  if (!date || Number.isNaN(date.getTime())) return "all";
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+};
 
 const getCurrentMonthStr = () => {
   const now = new Date();
@@ -87,14 +105,6 @@ const GatheringReportsPage = () => {
     avgAttendanceRate: 0,
   };
   const allGardens = data?.allGardens || [];
-  const monthOptions = Array.from(
-    new Set([currentMonth, ...(data?.availableMonths || [])]),
-  ).sort((a, b) => b.localeCompare(a));
-
-  const gardenPct =
-    summary.totalGardensCount > 0
-      ? Math.round((summary.reportedGardensCount / summary.totalGardensCount) * 100)
-      : 0;
 
   const handleResetFilters = () => {
     setMonth(currentMonth);
@@ -209,47 +219,14 @@ const GatheringReportsPage = () => {
               </Box>
             ) : (
               <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, pb: 4 }}>
-                {/* 1. 요약 카드 3종 */}
+                {/* 1. 요약 카드 2종 */}
                 <Box
                   sx={{
                     display: "grid",
-                    gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" },
+                    gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
                     gap: 2,
                   }}
                 >
-                  <Card
-                    sx={{
-                      p: 2.5,
-                      borderRadius: "18px",
-                      border: "1px solid rgba(0, 0, 0, 0.08)",
-                      boxShadow: "0 4px 20px rgba(0, 0, 0, 0.03)",
-                    }}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
-                      <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 700 }}>
-                        보고 완료 정원
-                      </Typography>
-                      <FactCheckOutlinedIcon sx={{ color: "#FF6B00", fontSize: "1.25rem" }} />
-                    </Box>
-                    <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
-                      <Typography
-                        variant="h5"
-                        sx={{ fontWeight: 800, color: "#0f172a", fontVariantNumeric: "tabular-nums" }}
-                      >
-                        {summary.reportedGardensCount} / {summary.totalGardensCount}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        sx={{ fontWeight: 700, color: "#ea580c", fontVariantNumeric: "tabular-nums" }}
-                      >
-                        {gardenPct}%
-                      </Typography>
-                    </Box>
-                    <Typography variant="caption" sx={{ color: "#94a3b8", display: "block", mt: 0.5 }}>
-                      {formatMonthLabel(month)} 기준
-                    </Typography>
-                  </Card>
-
                   <Card
                     sx={{
                       p: 2.5,
@@ -397,23 +374,18 @@ const GatheringReportsPage = () => {
                   }}
                 >
                   <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
-                    <FormControl size="small" sx={{ minWidth: 150 }}>
-                      <InputLabel id="gathering-month-label">기간</InputLabel>
-                      <Select
-                        labelId="gathering-month-label"
-                        label="기간"
-                        value={month}
-                        onChange={(e) => setMonth(e.target.value)}
-                        sx={{ borderRadius: "10px" }}
-                      >
-                        <MenuItem value="all">전체 기간</MenuItem>
-                        {monthOptions.map((m) => (
-                          <MenuItem key={m} value={m}>
-                            {formatMonthLabel(m)}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl>
+                    <ButtonMonthPicker
+                      minDate={MIN_MONTH_DATE}
+                      maxDate={new Date()}
+                      value={parseMonthStrToDate(month)}
+                      onChange={(newDate) => {
+                        if (!newDate) {
+                          setMonth("all");
+                        } else if (!Number.isNaN(newDate.getTime())) {
+                          setMonth(formatDateToMonthStr(newDate));
+                        }
+                      }}
+                    />
 
                     <FormControl size="small" sx={{ minWidth: 160 }}>
                       <InputLabel id="gathering-garden-label">정원</InputLabel>

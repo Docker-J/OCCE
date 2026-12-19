@@ -248,7 +248,7 @@ export default function AdminDashboardHome() {
             variant="h4"
             sx={{ fontWeight: 830, letterSpacing: "0.2em", pl: "0.2em", color: "white" }}
           >
-            {admin ? "온교회 행정 관리자 대시보드" : "정원지기 대시보드"}
+            {admin ? "온교회 행정 대시보드" : "정원지기 대시보드"}
           </Typography>
           <Typography
             variant="h6"
