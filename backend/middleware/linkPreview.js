@@ -50,6 +50,7 @@ const ROUTE_TITLES = {
   "/schedules": "교회일정 - OCCE",
   "/newcomers": "새가족 - OCCE",
   "/albums": "교회사진 - OCCE",
+  "/notification-guide": "알림 설정 안내 - OCCE",
   "/admin/members": "교인 및 출석 관리 - OCCE",
   "/online/sundayservice": "주일예배 - OCCE",
   "/online/sermon": "말씀 - OCCE",

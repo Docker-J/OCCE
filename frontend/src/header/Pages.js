@@ -34,6 +34,10 @@ if (import.meta.env.DEV) {
           title: "교회사진",
           to: "albums",
         },
+        {
+          title: "알림 설정 안내",
+          to: "notification-guide",
+        },
       ],
     },
     {
@@ -140,6 +144,10 @@ if (import.meta.env.DEV) {
         {
           title: "교회사진",
           to: "albums",
+        },
+        {
+          title: "알림 설정 안내",
+          to: "notification-guide",
         },
       ],
     },

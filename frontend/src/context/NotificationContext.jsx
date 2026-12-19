@@ -22,12 +22,20 @@ export const NotificationProvider = ({ children }) => {
   const navigate = useNavigate();
   const { openSnackbar, closeSnackbar } = useSnackbar();
 
-  const [enabled, setEnabled] = useState(
-    () =>
-      "Notification" in window &&
+  const [enabled, setEnabled] = useState(() => {
+    const env = detectPushEnvironment();
+    if (
+      env.isInAppBrowser ||
+      (env.isIOS && !env.isStandalone) ||
+      !env.isPushSupported
+    ) {
+      return false;
+    }
+    return (
       Notification.permission === "granted" &&
       localStorage.getItem("notifications_opt_out") !== "true"
-  );
+    );
+  });
   
   const [isLoading, setIsLoading] = useState(false);
 
@@ -70,16 +78,24 @@ export const NotificationProvider = ({ children }) => {
         </Button>
       );
 
-      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+      const env = detectPushEnvironment();
+
+      if (env.isInAppBrowser) {
+        setEnabled(false);
         if (forcePrompt) {
-          const env = detectPushEnvironment();
-          if (env.isInAppBrowser) {
-            openSnackbar(
-              "warning",
-              `${env.inAppName}에서는 알림을 켤 수 없습니다. 외부 브라우저로 열어주세요.`,
-              guideAction
-            );
-          } else if (env.isIOS && !env.isStandalone) {
+          openSnackbar(
+            "warning",
+            `${env.inAppName}에서는 알림을 켤 수 없습니다. 외부 브라우저로 열어주세요.`,
+            guideAction
+          );
+        }
+        return;
+      }
+
+      if (!env.isPushSupported || (env.isIOS && !env.isStandalone)) {
+        setEnabled(false);
+        if (forcePrompt) {
+          if (env.isIOS && !env.isStandalone) {
             openSnackbar(
               "info",
               "아이폰은 Safari/Chrome에서 '홈 화면에 추가' 후 알림을 켤 수 있습니다.",
@@ -116,6 +132,10 @@ export const NotificationProvider = ({ children }) => {
         );
         setEnabled(false);
         return;
+      }
+
+      if (forcePrompt) {
+        localStorage.removeItem("notifications_opt_out");
       }
 
       try {
@@ -282,8 +302,6 @@ export const NotificationProvider = ({ children }) => {
   }, [authenticated, isLeader, admin, isRememberedStore]);
 
   const setupPush = async () => {
-    localStorage.removeItem("notifications_opt_out");
-    setEnabled(true);
     await initPushOptions(true);
   };
 
