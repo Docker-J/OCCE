@@ -1,4 +1,5 @@
 import { executeD1Query } from "../api/d1.js";
+import sendNotification from "../api/sendNotification.js";
 import { getUserAssignedGardens } from "./attendance.helpers.js";
 
 const parseMemberList = (raw) => {
@@ -185,6 +186,13 @@ export const postGatheringReportController = async (c) => {
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
 
+    const existingRes = await executeD1Query(
+      env.DB,
+      "SELECT id FROM garden_gathering_reports WHERE garden_name = ? AND date = ? LIMIT 1",
+      [gardenName, date],
+    );
+    const isNewReport = !(existingRes.result?.[0]?.results?.length > 0);
+
     await executeD1Query(
       env.DB,
       `INSERT INTO garden_gathering_reports (
@@ -219,11 +227,31 @@ export const postGatheringReportController = async (c) => {
       ],
     );
 
+    if (isNewReport) {
+      const notifyPromise = sendNotification(
+        env,
+        `새 정원 모임 보고 - ${gardenName}`,
+        `${date} 모임 보고가 등록되었습니다. (참석 ${attendeeCount}/${totalCount}명)`,
+        "/admin/gatherings",
+        "Staff",
+      ).catch((notifyErr) => {
+        console.error(
+          "Failed to send gathering report notification to Staff:",
+          notifyErr,
+        );
+      });
+
+      if (c.executionCtx?.waitUntil) {
+        c.executionCtx.waitUntil(notifyPromise);
+      }
+    }
+
     return c.json({
       success: true,
       message: "정원 모임 보고서가 성공적으로 저장되었습니다.",
       date,
       gardenName,
+      isNew: isNewReport,
     });
   } catch (error) {
     console.error("postGatheringReportController Error:", error);
