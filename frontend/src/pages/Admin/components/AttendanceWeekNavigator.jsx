@@ -4,22 +4,37 @@
  */
 
 import PropTypes from "prop-types";
+import { format } from "date-fns";
 import {
   Box,
   Card,
   Typography,
   IconButton,
-  Select,
-  MenuItem,
-  FormControl,
-  InputLabel,
   Tooltip,
   CircularProgress,
 } from "@mui/material";
 import ArrowBackIosNewIcon from "@mui/icons-material/ArrowBackIosNew";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import ButtonDatePicker from "../../../common/ButtonDatePicker";
 import { useAttendanceDashboardContext } from "../AdminDashboardContexts";
+
+const parseYmdToLocalDate = (dateStr) => {
+  if (!dateStr || typeof dateStr !== "string") return null;
+  const [y, m, d] = dateStr.split("-");
+  const year = Number(y);
+  const monthIdx = Number(m) - 1;
+  const day = Number(d);
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(monthIdx) ||
+    !Number.isInteger(day)
+  ) {
+    return null;
+  }
+  const parsed = new Date(year, monthIdx, day);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
 
 const AttendanceWeekNavigator = ({
   selectedDate: selectedDateProp,
@@ -47,6 +62,14 @@ const AttendanceWeekNavigator = ({
   const onDateChange = onDateChangeProp ?? ctx?.actions?.handleDateChange;
   const onRefresh =
     onRefreshProp ?? (() => ctx?.actions?.fetchData?.(true));
+
+  const availableDateSet = new Set(availableDates);
+  const sortedDates = [...availableDates].sort();
+  const minDate = sortedDates.length > 0 ? parseYmdToLocalDate(sortedDates[0]) : undefined;
+  const maxDate =
+    sortedDates.length > 0
+      ? parseYmdToLocalDate(sortedDates[sortedDates.length - 1])
+      : undefined;
 
   return (
     <Card
@@ -88,22 +111,32 @@ const AttendanceWeekNavigator = ({
             </span>
           </Tooltip>
 
-          <FormControl size="small" sx={{ minWidth: 170 }}>
-            <InputLabel id="attendance-date-label">주일 날짜 선택</InputLabel>
-            <Select
-              labelId="attendance-date-label"
-              value={selectedDate}
-              label="주일 날짜 선택"
-              onChange={(e) => onDateChange(e.target.value)}
-              sx={{ borderRadius: "10px", fontWeight: 700 }}
-            >
-              {availableDates.map((d, i) => (
-                <MenuItem key={d} value={d}>
-                  {d} {i === 0 ? "(최근 주일)" : ""}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          <ButtonDatePicker
+            iconPosition="start"
+            value={parseYmdToLocalDate(selectedDate)}
+            minDate={minDate}
+            maxDate={maxDate}
+            disabled={loading || refreshing || availableDates.length === 0}
+            disableDate={(date) => !availableDateSet.has(format(date, "yyyy-MM-dd"))}
+            onChange={(newDate) => {
+              if (newDate && !Number.isNaN(newDate.getTime())) {
+                const next = format(newDate, "yyyy-MM-dd");
+                if (availableDateSet.has(next)) {
+                  onDateChange?.(next);
+                }
+              }
+            }}
+            buttonSx={{
+              height: 40,
+              minWidth: 165,
+              px: 2,
+              borderRadius: "10px",
+              fontSize: "0.95rem",
+              fontWeight: 700,
+              borderColor: "rgba(0, 0, 0, 0.23)",
+              color: "#0f172a",
+            }}
+          />
 
           <Tooltip title="다음 주일 출석부">
             <span>

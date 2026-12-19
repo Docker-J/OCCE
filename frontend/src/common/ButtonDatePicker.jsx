@@ -10,6 +10,7 @@ import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { format } from "date-fns";
 
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 
 const ButtonField = (props) => {
   const { _, forwardedProps } = useSplitFieldProps(props, "date");
@@ -17,6 +18,7 @@ const ButtonField = (props) => {
     buttonSx,
     buttonVariant,
     hideIcon,
+    iconPosition = "end",
     slotProps,
     inputRef,
     slots,
@@ -33,7 +35,16 @@ const ButtonField = (props) => {
       size="large"
       ref={handleRef}
       onClick={() => pickerContext.setOpen((prev) => !prev)}
-      endIcon={!hideIcon && <CalendarTodayIcon sx={{ color: "#FF6B00", ml: 0.5 }} />}
+      startIcon={
+        !hideIcon && iconPosition === "start" ? (
+          <CalendarMonthOutlinedIcon sx={{ color: "#ea580c", fontSize: "1.1rem" }} />
+        ) : undefined
+      }
+      endIcon={
+        !hideIcon && iconPosition !== "start" ? (
+          <CalendarTodayIcon sx={{ color: "#FF6B00", ml: 0.5 }} />
+        ) : undefined
+      }
       sx={{
         fontWeight: 800,
         fontSize: "1.15rem",
@@ -48,20 +59,29 @@ const ButtonField = (props) => {
         },
       }}
     >
-      {format(pickerContext.value, "yyyy. MM. dd.")}
+      {pickerContext.value && !Number.isNaN(pickerContext.value.getTime())
+        ? format(pickerContext.value, "yyyy. MM. dd.")
+        : "날짜 선택"}
     </Button>
   );
 };
 
 const ButtonDatePicker = (props) => {
-  const { disableDate, buttonSx, buttonVariant, hideIcon, ...restProps } = props;
+  const {
+    disableDate,
+    buttonSx,
+    buttonVariant,
+    hideIcon,
+    iconPosition = "end",
+    ...restProps
+  } = props;
 
   return (
     <LocalizationProvider dateAdapter={AdapterDateFns}>
       <DatePicker
         slots={{ field: ButtonField }}
         slotProps={{
-          field: { buttonSx, buttonVariant, hideIcon },
+          field: { buttonSx, buttonVariant, hideIcon, iconPosition },
           popper: { placement: "bottom" },
           layout: {
             sx: {
