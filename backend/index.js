@@ -113,7 +113,7 @@ app.notFound(async (c) => {
     !/\.[a-z0-9]+$/i.test(path);
 
   if (isPageRequest && c.env?.ASSETS) {
-    return c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url), c.req.raw));
+    return c.env.ASSETS.fetch(new Request(new URL("/", c.req.url), { method }));
   }
 
   return c.json(
