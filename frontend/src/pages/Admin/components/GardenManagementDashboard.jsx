@@ -66,7 +66,7 @@ import {
   deleteGarden,
   reorderGardens,
 } from "../../../api/admin";
-import { formatPhoneNumber } from "../utils/memberUtils";
+import { formatPhoneNumber, isNonOperatingGarden, isProtectedGarden } from "../utils/memberUtils";
 
 const RELATIONSHIP_LABELS = {
   HEAD: "세대주",
@@ -415,7 +415,7 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
 
   // 4대 통계 지표 계산 (users 실시간 데이터와 백엔드 통계 병합)
   const metrics = useMemo(() => {
-    const totalGardens = gardens.length;
+    const totalGardens = gardens.filter((g) => !isNonOperatingGarden(g)).length;
     const unassignedGarden = gardens.find((g) => g.id === 1);
     const unassignedHouseholds = unassignedGarden
       ? (unassignedGarden.householdCount ?? getGardenHouseholds(unassignedGarden).length)
@@ -654,7 +654,7 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <Box>
                   <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 700 }}>
-                    전체 정원
+                    운영 정원
                   </Typography>
                   <Typography variant="h5" sx={{ fontWeight: 800, color: "#1e293b", mt: 0.3 }}>
                     {metrics.totalGardens}개
@@ -962,6 +962,8 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
               ) : (
                 filteredGardens.map((g, index) => {
                   const isUnassigned = g.id === 1;
+                  const isNonOperating = isNonOperatingGarden(g);
+                  const isProtected = isProtectedGarden(g);
                   const gMembers = getGardenMembers(g);
                   const gHouseholds = getGardenHouseholds(g);
                   const hCount = g.householdCount !== undefined && g.householdCount !== null ? g.householdCount : gHouseholds.length;
@@ -1080,7 +1082,7 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
                               width: 32,
                               height: 32,
                               borderRadius: "8px",
-                              backgroundColor: isUnassigned
+                              backgroundColor: isNonOperating
                                 ? "#f1f5f9"
                                 : g.category === "YOUNG_ADULT"
                                 ? "rgba(124, 58, 237, 0.08)"
@@ -1092,7 +1094,7 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
                           >
                             <ForestIcon
                               sx={{
-                                color: isUnassigned
+                                color: isNonOperating
                                   ? "#94a3b8"
                                   : g.category === "YOUNG_ADULT"
                                   ? "#7c3aed"
@@ -1117,7 +1119,7 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
                                 border: "1px solid rgba(124, 58, 237, 0.25)",
                               }}
                             />
-                          ) : !isUnassigned && (
+                          ) : !isNonOperating && (
                             <Chip
                               size="small"
                               label="장년"
@@ -1130,7 +1132,7 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
                               }}
                             />
                           )}
-                          {isUnassigned && (
+                          {isProtected && (
                             <Chip
                               size="small"
                               label="기본"
@@ -1259,8 +1261,14 @@ const GardenManagementDashboard = ({ users = [], onGardensUpdated, onOpenEditMem
                             </IconButton>
                           </Tooltip>
 
-                          {isUnassigned ? (
-                            <Tooltip title="기본 정원은 삭제할 수 없습니다">
+                          {isProtected ? (
+                            <Tooltip
+                              title={
+                                isUnassigned
+                                  ? "기본 정원은 삭제할 수 없습니다"
+                                  : "보호된 정원은 삭제할 수 없습니다"
+                              }
+                            >
                               <span>
                                 <IconButton size="small" disabled sx={{ color: "#cbd5e1" }}>
                                   <DeleteOutlineIcon fontSize="small" />

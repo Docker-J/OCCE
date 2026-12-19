@@ -33,7 +33,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import useAuthStore from "../../store/useAuthStore";
 import ProtectedRoute from "../../common/ProtectedRoute";
 import { getAdminUsers, getAdminGardens, getCourses } from "../../api/admin";
-import { TITLE_BG_STYLE } from "./utils/memberUtils";
+import { TITLE_BG_STYLE, isNonOperatingGarden } from "./utils/memberUtils";
 
 export default function AdminDashboardHome() {
   const navigate = useNavigate();
@@ -73,7 +73,7 @@ export default function AdminDashboardHome() {
         totalMembers: activeMembers.length || usersData?.total || 0,
         totalHouseholds: householdsSet.size || usersData?.householdCount || 0,
         totalGardens:
-          gardensData?.gardens?.filter((g) => g.id !== 1)?.length || 0,
+          gardensData?.gardens?.filter((g) => !isNonOperatingGarden(g))?.length || 0,
         totalCourses: coursesData?.courses?.length || 0,
       });
     } catch (err) {

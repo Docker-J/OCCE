@@ -17,7 +17,7 @@ import {
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import NotificationsOffIcon from "@mui/icons-material/NotificationsOff";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import { formatPhoneNumber } from "../utils/memberUtils";
+import { formatPhoneNumber, isNonOperatingGarden } from "../utils/memberUtils";
 
 const RELATIONSHIP_LABELS = {
   HEAD: "세대주",
@@ -309,19 +309,27 @@ const MemberTableRow = ({ user, onOpenEditModal }) => {
       {/* 4. 소속 정원 */}
       <TableCell align="center" sx={{ py: 1.8, whiteSpace: "nowrap" }}>
         {user.gardenName || user.garden ? (
-          <Chip
-            label={user.gardenName || user.garden}
-            size="small"
-            sx={{
-              fontWeight: 700,
-              fontSize: "0.8rem",
-              height: 26,
-              borderRadius: "8px",
-              backgroundColor: "rgba(234, 88, 12, 0.08)",
-              color: "#c2410c",
-              border: "1px solid rgba(234, 88, 12, 0.25)",
-            }}
-          />
+          (() => {
+            const gardenLabel = user.gardenName || user.garden;
+            const muted = isNonOperatingGarden(gardenLabel);
+            return (
+              <Chip
+                label={gardenLabel}
+                size="small"
+                sx={{
+                  fontWeight: 700,
+                  fontSize: "0.8rem",
+                  height: 26,
+                  borderRadius: "8px",
+                  backgroundColor: muted ? "#f1f5f9" : "rgba(234, 88, 12, 0.08)",
+                  color: muted ? "#64748b" : "#c2410c",
+                  border: muted
+                    ? "1px solid #e2e8f0"
+                    : "1px solid rgba(234, 88, 12, 0.25)",
+                }}
+              />
+            );
+          })()
         ) : (
           <Typography variant="body2" sx={{ color: "#aaa" }}>
             미배정

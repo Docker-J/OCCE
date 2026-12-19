@@ -2505,6 +2505,10 @@ export const deleteGardenController = async (c) => {
       return c.json({ error: "NotFound", message: "해당 정원을 찾을 수 없습니다." }, 404);
     }
 
+    if (["미배정", "교역자"].includes((existing.name || "").trim())) {
+      return c.json({ error: "ProtectedGarden", message: `'${existing.name}' 정원은 삭제할 수 없습니다.` }, 400);
+    }
+
     const countRes = await env.DB.prepare("SELECT COUNT(*) as count FROM households WHERE garden_id = ?").bind(id).first();
     if (countRes && countRes.count > 0) {
       return c.json({

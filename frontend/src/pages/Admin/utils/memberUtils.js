@@ -25,3 +25,19 @@ export const TITLE_BG_STYLE = {
   backgroundImage: 'url("/img/Community/SmallGroup.webp")',
   backgroundPositionY: "35%",
 };
+
+export const NON_OPERATING_GARDEN_NAMES = new Set(["미배정", "온라인", "교역자"]);
+
+export const isNonOperatingGarden = (garden) => {
+  if (!garden) return false;
+  if (typeof garden === "string") {
+    return NON_OPERATING_GARDEN_NAMES.has(garden.trim());
+  }
+  return garden.id === 1 || NON_OPERATING_GARDEN_NAMES.has((garden.name || "").trim());
+};
+
+export const PROTECTED_GARDEN_NAMES = new Set(["미배정", "교역자"]);
+
+export const isProtectedGarden = (garden) =>
+  Boolean(garden) &&
+  (garden.id === 1 || PROTECTED_GARDEN_NAMES.has((garden.name || "").trim()));
