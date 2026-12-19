@@ -442,11 +442,11 @@ export const useMemberManagement = () => {
     }
   };
 
-  // 구글 드라이브 교적 1회성 가져오기(Import)
-  const handleImportFromDrive = async () => {
+  // 구글 드라이브 교적 가져오기(Import)
+  const handleImportFromDrive = async (startFamilyNo = null) => {
     setImporting(true);
     try {
-      const res = await importRosterFromDrive();
+      const res = await importRosterFromDrive(startFamilyNo);
       openSnackbar("success", res.message || "구글 드라이브 교적 데이터를 성공적으로 불러왔습니다.");
       await fetchUsers(true);
     } catch (error) {

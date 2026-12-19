@@ -60,8 +60,12 @@ export const deleteMember = async (id, options = {}) => {
 /**
  * One-time bootstrap import of Google Drive roster Excel into D1
  */
-export const importRosterFromDrive = async () => {
-  const res = await axios.post("/api/admin/members/import-drive");
+export const importRosterFromDrive = async (startFamilyNo = null) => {
+  const payload =
+    startFamilyNo !== null && startFamilyNo !== undefined && startFamilyNo !== ""
+      ? { startFamilyNo }
+      : {};
+  const res = await axios.post("/api/admin/members/import-drive", payload);
   return res.data;
 };
 

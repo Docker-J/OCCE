@@ -4,7 +4,7 @@
  * 개별 컴포넌트, 커스텀 훅, 풀 CRUD 및 Google Autocomplete 지원
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 
@@ -35,12 +35,20 @@ import {
   CircularProgress,
   TableSortLabel,
   Tooltip,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
 } from "@mui/material";
 
 import CourseManagementDashboard from "./components/CourseManagementDashboard";
 
 const MemberManagement = () => {
   const location = useLocation();
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [startFamilyNoInput, setStartFamilyNoInput] = useState("");
+  const [importInputError, setImportInputError] = useState("");
 
   const tabRoutes = [
     "/admin/members",
@@ -269,7 +277,11 @@ const MemberManagement = () => {
                     loading={loading}
                     refreshing={refreshing}
                     onOpenCreateModal={handleOpenCreateModal}
-                    onImportFromDrive={handleImportFromDrive}
+                    onImportFromDrive={() => {
+                      setStartFamilyNoInput("");
+                      setImportInputError("");
+                      setImportDialogOpen(true);
+                    }}
                     importing={importing}
                   />
 
@@ -504,6 +516,84 @@ const MemberManagement = () => {
         onConfirmRemoveStatus={handleConfirmRemoveStatus}
         onConfirmPermanentDelete={handleConfirmPermanentDelete}
       />
+
+      {/* 구글 엑셀 교적부 가져오기 다이얼로그 */}
+      <Dialog
+        open={importDialogOpen}
+        onClose={() => !importing && setImportDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = startFamilyNoInput.trim();
+            if (trimmed === "") {
+              setImportDialogOpen(false);
+              handleImportFromDrive(null);
+              return;
+            }
+            const parsed = Number(trimmed);
+            if (!Number.isInteger(parsed) || parsed < 1) {
+              setImportInputError("시작 세대번호는 1 이상의 정수로 입력해 주세요.");
+              return;
+            }
+            setImportInputError("");
+            setImportDialogOpen(false);
+            handleImportFromDrive(parsed);
+          }}
+        >
+          <DialogTitle sx={{ fontWeight: 700 }}>
+            구글 엑셀 교적부 가져오기
+          </DialogTitle>
+          <DialogContent>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ mb: 2, wordBreak: "keep-all" }}
+            >
+              시작 세대번호를 입력하면 해당 번호부터 끝까지 가져옵니다. 비워두면 전체 교적부를 가져옵니다.
+            </Typography>
+            <TextField
+              autoFocus
+              fullWidth
+              size="small"
+              type="number"
+              label="시작 세대번호 (선택)"
+              placeholder="예: 213 (비워두면 전체)"
+              value={startFamilyNoInput}
+              onChange={(e) => {
+                setStartFamilyNoInput(e.target.value);
+                if (importInputError) setImportInputError("");
+              }}
+              error={Boolean(importInputError)}
+              helperText={importInputError || "이미 가져온 세대번호는 중복 생성하지 않습니다."}
+              slotProps={{ htmlInput: { min: 1, step: 1 } }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button
+              onClick={() => setImportDialogOpen(false)}
+              disabled={importing}
+              color="inherit"
+            >
+              취소
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={importing}
+              sx={{
+                bgcolor: "#FF6B00",
+                "&:hover": { bgcolor: "#ea580c" },
+                fontWeight: 700,
+              }}
+            >
+              {importing ? "가져오는 중..." : "가져오기"}
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
     </>
   );
 };

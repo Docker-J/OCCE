@@ -1295,6 +1295,33 @@ export const deleteMemberController = async (c) => {
 export const importRosterFromDriveController = async (c) => {
   try {
     const env = c.env;
+
+    let body = {};
+    try {
+      body = (await c.req.json()) || {};
+    } catch {
+      body = {};
+    }
+
+    let startFamilyNo = null;
+    if (
+      body.startFamilyNo !== undefined &&
+      body.startFamilyNo !== null &&
+      String(body.startFamilyNo).trim() !== ""
+    ) {
+      const parsedStart = Number(String(body.startFamilyNo).trim());
+      if (!Number.isInteger(parsedStart) || parsedStart < 1) {
+        return c.json(
+          {
+            error: "InvalidStartFamilyNo",
+            message: "시작 세대번호는 1 이상의 정수로 입력해 주세요.",
+          },
+          400,
+        );
+      }
+      startFamilyNo = parsedStart;
+    }
+
     const drive = getDriveClient(env, ["https://www.googleapis.com/auth/drive.readonly"]);
     const fileId = "1Uk154FmBfVHIcv8xU5V_CuTBte4QXn6D";
 
@@ -1364,10 +1391,30 @@ export const importRosterFromDriveController = async (c) => {
     ).all();
     const householdHeadsSet = new Set((existingHeads || []).map((r) => r.household_id));
 
+    // Cache already-imported households keyed by Excel family number to avoid duplicates
+    const { results: existingImportedHouseholds } = await env.DB.prepare(
+      "SELECT id, garden_id, notes FROM households WHERE notes LIKE '엑셀 세대번호:%'"
+    ).all();
+    const existingHouseholdByFamilyNo = new Map();
+    for (const h of existingImportedHouseholds || []) {
+      const match = String(h.notes || "").match(/엑셀 세대번호:\s*(.+)$/);
+      if (match && match[1]) {
+        existingHouseholdByFamilyNo.set(match[1].trim(), h);
+      }
+    }
+
+    const parseFamilyNoNumber = (raw) => {
+      if (!raw) return null;
+      const match = String(raw).match(/\d+/);
+      return match ? Number(match[0]) : null;
+    };
+
     // State for sequential household grouping
     let currentHouseholdId = null;
     let currentHouseholdGardenId = 1;
     let currentHouseholdGardenName = "";
+    let currentFamilyNo = "";
+    let currentFamilyNoNum = null;
 
     let importedMembers = 0;
     let createdHouseholds = 0;
@@ -1427,6 +1474,19 @@ export const importRosterFromDriveController = async (c) => {
       const rawFamilyNo = col.familyNo !== -1 && row[col.familyNo] !== undefined && row[col.familyNo] !== null
         ? String(row[col.familyNo]).trim()
         : "";
+
+      if (rawFamilyNo) {
+        currentFamilyNo = rawFamilyNo;
+        currentFamilyNoNum = parseFamilyNoNumber(rawFamilyNo);
+        currentHouseholdId = null;
+      }
+
+      if (
+        startFamilyNo !== null &&
+        (currentFamilyNoNum === null || currentFamilyNoNum < startFamilyNo)
+      ) {
+        continue;
+      }
       const rawNameEn = col.nameEn !== -1 && row[col.nameEn] ? String(row[col.nameEn]).trim() : "";
       const rawStatusGarden = col.statusAndGarden !== -1 && row[col.statusAndGarden] !== undefined ? row[col.statusAndGarden] : "";
       const rawChurchSchool = col.churchSchool !== -1 && row[col.churchSchool] !== undefined ? String(row[col.churchSchool]).trim() : "";
@@ -1481,48 +1541,78 @@ export const importRosterFromDriveController = async (c) => {
       let relationshipVal = "OTHER";
 
       if (isNewHousehold) {
-        // 새 세대의 기본 정원 결정
-        let householdGardenId = 1;
-        if (cleanGarden) {
-          if (gardenMap.has(cleanGarden)) {
-            householdGardenId = gardenMap.get(cleanGarden);
-          } else {
-            const newGRes = await env.DB.prepare(
-              "INSERT INTO gardens (name, order_num, is_active) VALUES (?, 0, 1)"
-            ).bind(cleanGarden).run();
-            householdGardenId = newGRes.meta.last_row_id;
-            gardenMap.set(cleanGarden, householdGardenId);
+        const existingHousehold = rawFamilyNo
+          ? existingHouseholdByFamilyNo.get(rawFamilyNo)
+          : null;
+
+        if (existingHousehold) {
+          currentHouseholdId = existingHousehold.id;
+          currentHouseholdGardenId = existingHousehold.garden_id || 1;
+          currentHouseholdGardenName = cleanGarden || "";
+          targetHouseholdId = currentHouseholdId;
+          isHeadVal =
+            statusVal !== "REMOVED" && !householdHeadsSet.has(existingHousehold.id)
+              ? 1
+              : 0;
+          relationshipVal = "HEAD";
+          if (isHeadVal === 1) {
+            householdHeadsSet.add(targetHouseholdId);
           }
-        }
+        } else {
+          // 새 세대의 기본 정원 결정
+          let householdGardenId = 1;
+          if (cleanGarden) {
+            if (gardenMap.has(cleanGarden)) {
+              householdGardenId = gardenMap.get(cleanGarden);
+            } else {
+              const newGRes = await env.DB.prepare(
+                "INSERT INTO gardens (name, order_num, is_active) VALUES (?, 0, 1)"
+              ).bind(cleanGarden).run();
+              householdGardenId = newGRes.meta.last_row_id;
+              gardenMap.set(cleanGarden, householdGardenId);
+            }
+          }
 
-        const { city: cleanCity, province: cleanProvince } = parseCityProvince(rawCityProvince);
-        const cleanPostalCode = formatPostalCode(rawPostalCode);
+          const { city: cleanCity, province: cleanProvince } = parseCityProvince(rawCityProvince);
+          const cleanPostalCode = formatPostalCode(rawPostalCode);
 
-        const householdName = `${name} 성도 가정`;
-        const hRes = await env.DB.prepare(`
-          INSERT INTO households (household_name, garden_id, address, address_detail, city, province, postal_code, notes)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(
-          householdName,
-          householdGardenId,
-          rawAddress || null,
-          null, // 6번째 컬럼에 도로명과 세부주소가 함께 보관되어 있으므로 상세주소 분리 없이 전체 주소로 보관
-          cleanCity,
-          cleanProvince,
-          cleanPostalCode || null,
-          rawFamilyNo ? `엑셀 세대번호: ${rawFamilyNo}` : "구글 엑셀 초기 이전"
-        ).run();
+          const householdName = `${name} 성도 가정`;
+          const noteText = rawFamilyNo
+            ? `엑셀 세대번호: ${rawFamilyNo}`
+            : "구글 엑셀 초기 이전";
+          const hRes = await env.DB.prepare(`
+            INSERT INTO households (household_name, garden_id, address, address_detail, city, province, postal_code, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            householdName,
+            householdGardenId,
+            rawAddress || null,
+            null, // 6번째 컬럼에 도로명과 세부주소가 함께 보관되어 있으므로 상세주소 분리 없이 전체 주소로 보관
+            cleanCity,
+            cleanProvince,
+            cleanPostalCode || null,
+            noteText
+          ).run();
 
-        currentHouseholdId = hRes.meta.last_row_id;
-        currentHouseholdGardenId = householdGardenId;
-        currentHouseholdGardenName = cleanGarden || "";
-        createdHouseholds++;
+          currentHouseholdId = hRes.meta.last_row_id;
+          currentHouseholdGardenId = householdGardenId;
+          currentHouseholdGardenName = cleanGarden || "";
+          createdHouseholds++;
 
-        targetHouseholdId = currentHouseholdId;
-        isHeadVal = statusVal !== "REMOVED" ? 1 : 0;
-        relationshipVal = "HEAD";
-        if (isHeadVal === 1) {
-          householdHeadsSet.add(targetHouseholdId);
+          if (rawFamilyNo) {
+            existingHouseholdByFamilyNo.set(rawFamilyNo, {
+              id: currentHouseholdId,
+              garden_id: householdGardenId,
+              notes: noteText,
+            });
+          }
+
+          targetHouseholdId = currentHouseholdId;
+          isHeadVal = statusVal !== "REMOVED" ? 1 : 0;
+          relationshipVal = "HEAD";
+          if (isHeadVal === 1) {
+            householdHeadsSet.add(targetHouseholdId);
+          }
         }
       } else {
         // 기존 세대에 소속된 가족 구성원
@@ -1644,9 +1734,21 @@ export const importRosterFromDriveController = async (c) => {
       }
     }
 
+    let message;
+    if (startFamilyNo !== null && createdHouseholds === 0 && importedMembers === 0) {
+      message = `세대번호 ${startFamilyNo} 이상에 해당하는 교적 데이터가 없습니다.`;
+    } else {
+      const prefix =
+        startFamilyNo !== null
+          ? `세대번호 ${startFamilyNo}부터 교적을 가져왔습니다.`
+          : "성공적으로 교적을 이전했습니다.";
+      message = `${prefix} (신규 세대: ${createdHouseholds}개, 교인: ${importedMembers}명${importErrors.length > 0 ? `, 오류/건너뜀: ${importErrors.length}건` : ""})`;
+    }
+
     return c.json({
       success: true,
-      message: `성공적으로 교적을 이전했습니다. (세대: ${createdHouseholds}개, 교인: ${importedMembers}명${importErrors.length > 0 ? `, 오류/건너뜀: ${importErrors.length}건` : ""})`,
+      message,
+      startFamilyNo,
       createdHouseholds,
       importedMembers,
       errors: importErrors.length > 0 ? importErrors : undefined,

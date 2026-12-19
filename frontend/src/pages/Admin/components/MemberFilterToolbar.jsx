@@ -86,7 +86,7 @@ const MemberFilterToolbar = ({
           새 교인 등록
         </Button>
 
-        <Tooltip title="Google Drive의 엑셀 교적부 데이터를 1회성으로 D1에 가져옵니다.">
+        <Tooltip title="Google Drive의 엑셀 교적부 데이터를 가져옵니다. (특정 세대번호부터 선택 가능)">
           <span>
             <Button
               variant="outlined"
