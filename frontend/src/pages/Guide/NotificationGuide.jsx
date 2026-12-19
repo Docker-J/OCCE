@@ -441,7 +441,7 @@ const NotificationGuide = () => {
             >
               <WarningAmberIcon sx={{ fontSize: 28 }} />
             </Box>
-            <Box sx={{ flex: 1 }}>
+            <Box sx={{ flex: 1, textAlign: "left" }}>
               <Chip
                 label="현재 접속 환경 감지됨"
                 size="small"
@@ -562,7 +562,7 @@ const NotificationGuide = () => {
             >
               <PhoneIphoneIcon sx={{ fontSize: 28 }} />
             </Box>
-            <Box sx={{ flex: 1 }}>
+            <Box sx={{ flex: 1, textAlign: "left" }}>
               <Chip
                 label="iPhone / iPad 감지됨"
                 size="small"
@@ -655,7 +655,7 @@ const NotificationGuide = () => {
             >
               <CheckCircleOutlinedIcon sx={{ fontSize: 28 }} />
             </Box>
-            <Box sx={{ flex: 1 }}>
+            <Box sx={{ flex: 1, textAlign: "left" }}>
               <Typography
                 variant="h6"
                 sx={{ fontWeight: 800, color: "#14532d", mb: 0.5, wordBreak: "keep-all" }}
@@ -708,7 +708,7 @@ const NotificationGuide = () => {
             >
               <BlockIcon sx={{ fontSize: 28 }} />
             </Box>
-            <Box sx={{ flex: 1 }}>
+            <Box sx={{ flex: 1, textAlign: "left" }}>
               <Typography
                 variant="h6"
                 sx={{ fontWeight: 800, color: "#7f1d1d", mb: 0.75, wordBreak: "keep-all" }}
@@ -770,7 +770,7 @@ const NotificationGuide = () => {
             >
               <NotificationsActiveIcon sx={{ fontSize: 30, color: "#ffffff" }} />
             </Box>
-            <Box sx={{ flex: 1 }}>
+            <Box sx={{ flex: 1, textAlign: "left" }}>
               <Typography
                 variant="h6"
                 sx={{ fontWeight: 800, mb: 0.5, wordBreak: "keep-all" }}
@@ -833,7 +833,7 @@ const NotificationGuide = () => {
           >
             <InfoOutlinedIcon sx={{ fontSize: 28 }} />
           </Box>
-          <Box sx={{ flex: 1 }}>
+          <Box sx={{ flex: 1, textAlign: "left" }}>
             <Typography
               variant="h6"
               sx={{ fontWeight: 800, color: "#1e293b", mb: 0.5, wordBreak: "keep-all" }}
@@ -897,6 +897,7 @@ const NotificationGuide = () => {
                   bgcolor: "#ffffff",
                   border: "2px solid #f59e0b",
                   boxShadow: "0 4px 20px rgba(15, 23, 42, 0.04)",
+                  textAlign: "left",
                 }}
               >
                 <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1.5 }}>
@@ -1324,7 +1325,7 @@ const NotificationGuide = () => {
                 </Typography>
               </Stack>
 
-              <Stack spacing={1.25}>
+              <Stack spacing={1.25} sx={{ textAlign: "left" }}>
                 <Accordion
                   id="faq-unblock"
                   expanded={expandedFaq === "faq-unblock"}
