@@ -193,6 +193,10 @@ const router = createBrowserRouter([
         lazy: lazyRetry(async () => ({ Component: (await import("./pages/News/NewComers/NewComers")).default })),
       },
       {
+        path: "/notification-guide",
+        lazy: lazyRetry(async () => ({ Component: (await import("./pages/Guide/NotificationGuide")).default })),
+      },
+      {
         path: "/admin",
         children: [
           {

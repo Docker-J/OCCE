@@ -3,9 +3,10 @@ import { registerToken, unregisterToken, unlinkTokenRole } from "../api/notifica
 import { useShallow } from "zustand/react/shallow";
 import useAuthStore from "../store/useAuthStore";
 import useSnackbar from "../util/useSnackbar";
-import { IconButton } from "@mui/material";
+import { Button, IconButton } from "@mui/material";
 import { useNavigate } from "react-router";
 import FullScreenLoading from "../common/FullScreenLoading";
+import { detectPushEnvironment } from "../util/pushEnvironment";
 
 import LaunchIcon from "@mui/icons-material/Launch";
 
@@ -55,9 +56,42 @@ export const NotificationProvider = ({ children }) => {
 
   const initPushOptions = useCallback(
     async (forcePrompt = false) => {
+      const guideAction = (
+        <Button
+          color="inherit"
+          size="small"
+          sx={{ fontWeight: 700, whiteSpace: "nowrap" }}
+          onClick={() => {
+            closeSnackbar();
+            navigate("/notification-guide");
+          }}
+        >
+          설정 방법
+        </Button>
+      );
+
       if (!("Notification" in window) || !("serviceWorker" in navigator)) {
         if (forcePrompt) {
-          openSnackbar("error", "이 브라우저는 알림 기능을 지원하지 않습니다.");
+          const env = detectPushEnvironment();
+          if (env.isInAppBrowser) {
+            openSnackbar(
+              "warning",
+              `${env.inAppName}에서는 알림을 켤 수 없습니다. 외부 브라우저로 열어주세요.`,
+              guideAction
+            );
+          } else if (env.isIOS && !env.isStandalone) {
+            openSnackbar(
+              "info",
+              "아이폰은 Safari/Chrome에서 '홈 화면에 추가' 후 알림을 켤 수 있습니다.",
+              guideAction
+            );
+          } else {
+            openSnackbar(
+              "error",
+              "이 브라우저는 알림 기능을 지원하지 않습니다.",
+              guideAction
+            );
+          }
         }
         return;
       }
@@ -77,7 +111,8 @@ export const NotificationProvider = ({ children }) => {
       if (forcePrompt && currentPermission === "denied") {
         openSnackbar(
           "warning",
-          "알림 권한이 차단되어 있습니다. 브라우저 설정에서 알림 허용을 활성화해주세요."
+          "알림 권한이 차단되어 있습니다. 브라우저 설정에서 허용해 주세요.",
+          guideAction
         );
         setEnabled(false);
         return;
@@ -147,7 +182,7 @@ export const NotificationProvider = ({ children }) => {
             openSnackbar("info", displayMessage, action(clickAction));
           });
         } else if (forcePrompt) {
-          openSnackbar("warning", "알림 권한이 거부되었습니다.");
+          openSnackbar("warning", "알림 권한이 거부되었습니다.", guideAction);
           setEnabled(false);
         }
       } catch (e) {
@@ -161,7 +196,7 @@ export const NotificationProvider = ({ children }) => {
         if (forcePrompt) setIsLoading(false);
       }
     },
-    [action, openSnackbar]
+    [action, closeSnackbar, navigate, openSnackbar]
   );
 
   const {

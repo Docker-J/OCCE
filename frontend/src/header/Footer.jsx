@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, Suspense } from "react";
-import { Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
+import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import SocialIconsBar from "./SocialIconsBar";
 import { Link } from "react-router";
 import OCCEErrorBoundary from "../common/OCCEErrorBoundary";
@@ -55,9 +56,32 @@ const Footer = () => {
       <Typography>온 맘 다해 하나님을 사랑하고</Typography>
       <Typography>온 힘 다해 이웃을 사랑하는 교회</Typography>
 
-      <div style={{ marginTop: 10, marginBottom: 30 }}>
+      <div style={{ marginTop: 10, marginBottom: 10 }}>
         <SocialIconsBar />
       </div>
+
+      <Box
+        component={Link}
+        to="/notification-guide"
+        sx={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.5,
+          mb: 3,
+          fontSize: "0.82rem",
+          fontWeight: 600,
+          color: "#475569",
+          textDecoration: "none",
+          transition: "color 0.2s ease",
+          "&:hover": {
+            color: "#ea580c",
+            textDecoration: "underline",
+          },
+        }}
+      >
+        <HelpOutlineOutlinedIcon sx={{ fontSize: 16 }} />
+        <span>알림 설정 방법 안내</span>
+      </Box>
 
       <div ref={mapContainerRef} style={{ width: "100%", minHeight: 300 }}>
         {showMap ? (
