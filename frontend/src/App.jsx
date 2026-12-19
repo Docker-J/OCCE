@@ -25,7 +25,7 @@ window.addEventListener("unhandledrejection", (event) => {
   }
 });
 
-import ErrorFallback from "./pages/Error/ErrorFallback";
+import ErrorFallback, { RouteErrorFallback } from "./pages/Error/ErrorFallback";
 import NotFound from "./pages/Error/NotFound";
 
 const Managers = () => {
@@ -102,7 +102,7 @@ const HeaderWrapper = () => {
 const router = createBrowserRouter([
   {
     element: <RootLayout />,
-    errorElement: <ErrorFallback />,
+    errorElement: <RouteErrorFallback />,
     children: [
       {
         element: <HeaderFooterWrapper />,

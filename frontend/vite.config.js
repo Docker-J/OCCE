@@ -58,12 +58,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes("node_modules/@tanstack/react-query")) {
               return "tanstackQuery";
             }
-            if (
-              id.includes("node_modules/react-pdf") ||
-              id.includes("node_modules/pdfjs-dist")
-            ) {
-              return "pdfVendor";
-            }
             if (id.includes("node_modules/firebase")) {
               return "firebase";
             }
@@ -80,6 +74,12 @@ export default defineConfig(({ mode }) => {
       process.env.ANALYZE && analyzer(),
       basicSsl(),
     ].filter(Boolean),
+
+    resolve: {
+      alias: [
+        { find: /^pdfjs-dist$/, replacement: "pdfjs-dist/legacy/build/pdf.mjs" },
+      ],
+    },
 
     legacy: {
       inconsistentCjsInterop: true,

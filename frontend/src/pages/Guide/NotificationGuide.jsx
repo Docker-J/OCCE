@@ -1273,42 +1273,18 @@ const NotificationGuide = () => {
                           bgcolor: "#f1f5f9",
                           border: "1px solid #cbd5e1",
                           display: "flex",
-                          flexDirection: { xs: "column", sm: "row" },
-                          gap: 1.5,
-                          alignItems: { xs: "flex-start", sm: "center" },
-                          justifyContent: "space-between",
+                          gap: 1.25,
+                          alignItems: "flex-start",
+                          textAlign: "left",
                         }}
                       >
-                        <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start", textAlign: "left" }}>
-                          <InfoOutlinedIcon sx={{ color: "#475569", fontSize: 20, mt: 0.2, flexShrink: 0 }} />
-                          <Typography
-                            variant="body2"
-                            sx={{ color: "#334155", lineHeight: 1.65, wordBreak: "keep-all" }}
-                          >
-                            macOS나 Windows의 <strong>'방해 금지 모드(집중 모드)'</strong>가 켜져 있거나 시스템 설정에서 브라우저 알림이 꺼져 있으면 알림이 표시되지 않을 수 있습니다.
-                          </Typography>
-                        </Box>
-                        {canInstall && (
-                          <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<AddBoxOutlinedIcon />}
-                            onClick={handleInstallApp}
-                            sx={{
-                              borderColor: "#94a3b8",
-                              color: "#1e293b",
-                              "&:hover": { borderColor: "#ea580c", color: "#ea580c", bgcolor: "#fff7ed" },
-                              borderRadius: "10px",
-                              fontWeight: 700,
-                              whiteSpace: "nowrap",
-                              flexShrink: 0,
-                              px: 2,
-                              py: 0.9,
-                            }}
-                          >
-                            앱 설치하기
-                          </Button>
-                        )}
+                        <InfoOutlinedIcon sx={{ color: "#475569", fontSize: 20, mt: 0.2, flexShrink: 0 }} />
+                        <Typography
+                          variant="body2"
+                          sx={{ color: "#334155", lineHeight: 1.65, wordBreak: "keep-all" }}
+                        >
+                          macOS나 Windows의 <strong>'방해 금지 모드(집중 모드)'</strong>가 켜져 있거나 시스템 설정에서 브라우저 알림이 꺼져 있으면 알림이 표시되지 않을 수 있습니다.
+                        </Typography>
                       </Box>
                     </Stack>
                   )}

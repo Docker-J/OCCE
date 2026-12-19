@@ -103,12 +103,23 @@ app.onError((err, c) => {
   );
 });
 
-// Global 404 handler returning uniform JSON specification
-app.notFound((c) => {
+// Global 404 handler: SPA fallback for non-API GET/HEAD page routes, uniform JSON 404 otherwise
+app.notFound(async (c) => {
+  const { method, path } = c.req;
+  const isPageRequest =
+    (method === "GET" || method === "HEAD") &&
+    path !== "/api" &&
+    !path.startsWith("/api/") &&
+    !/\.[a-z0-9]+$/i.test(path);
+
+  if (isPageRequest && c.env?.ASSETS) {
+    return c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url), c.req.raw));
+  }
+
   return c.json(
     {
       error: "NotFound",
-      message: `Cannot ${c.req.method} ${c.req.path}`,
+      message: `Cannot ${method} ${path}`,
     },
     404
   );

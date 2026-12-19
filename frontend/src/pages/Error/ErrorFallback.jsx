@@ -6,9 +6,7 @@ import { useEffect } from "react";
 import { useRouteError } from "react-router";
 import { isChunkLoadError, handleChunkReload } from "../../util/lazyRetry";
 
-const ErrorFallback = ({ error: propError, resetErrorBoundary }) => {
-  const routeError = useRouteError();
-  const error = propError || routeError;
+const ErrorFallback = ({ error, resetErrorBoundary }) => {
   const isChunkError = isChunkLoadError(error);
 
   useEffect(() => {
@@ -116,6 +114,11 @@ const ErrorFallback = ({ error: propError, resetErrorBoundary }) => {
       </Container>
     </Box>
   );
+};
+
+export const RouteErrorFallback = () => {
+  const error = useRouteError();
+  return <ErrorFallback error={error} />;
 };
 
 export default ErrorFallback;
