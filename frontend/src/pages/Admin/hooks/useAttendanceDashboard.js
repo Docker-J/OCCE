@@ -107,6 +107,8 @@ export const useAttendanceDashboard = () => {
       })
     : [];
 
+  const unassignedStat = currentWeek?.unassigned || null;
+
   const handleOpenDetailModal = (gardenName) => {
     setSelectedGardenForDetail(gardenName);
     setDetailModalOpen(true);
@@ -137,6 +139,7 @@ export const useAttendanceDashboard = () => {
       hasPrevious,
       hasNext,
       sortedGardenStats,
+      unassignedStat,
       summary,
       trend,
     },

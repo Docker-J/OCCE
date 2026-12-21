@@ -61,17 +61,32 @@ const AttendanceSummaryCards = ({ summary: summaryProp }) => {
               / {summary.totalMembers}명
             </Typography>
           </Typography>
-          <Chip
-            label={`출석률 ${summary.overallAttendanceRate}%`}
-            size="small"
-            sx={{
-              fontWeight: 700,
-              fontSize: "0.75rem",
-              backgroundColor: "#dcfce7",
-              color: "#15803d",
-              borderRadius: "6px",
-            }}
-          />
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, flexWrap: "wrap" }}>
+            <Chip
+              label={`출석률 ${summary.overallAttendanceRate}%`}
+              size="small"
+              sx={{
+                fontWeight: 700,
+                fontSize: "0.75rem",
+                backgroundColor: "#dcfce7",
+                color: "#15803d",
+                borderRadius: "6px",
+              }}
+            />
+            {summary.unassigned?.attended > 0 && (
+              <Chip
+                label={`미배정 ${summary.unassigned.attended}명 포함`}
+                size="small"
+                sx={{
+                  fontWeight: 600,
+                  fontSize: "0.72rem",
+                  backgroundColor: "#f1f5f9",
+                  color: "#64748b",
+                  borderRadius: "6px",
+                }}
+              />
+            )}
+          </Box>
         </CardContent>
       </Card>
 
@@ -240,6 +255,14 @@ AttendanceSummaryCards.propTypes = {
     totalGardensCount: PropTypes.number.isRequired,
     reportingRate: PropTypes.number.isRequired,
     unreportedGardens: PropTypes.arrayOf(PropTypes.string).isRequired,
+    unassigned: PropTypes.shape({
+      gardenName: PropTypes.string,
+      reported: PropTypes.bool,
+      total: PropTypes.number,
+      attended: PropTypes.number,
+      absent: PropTypes.number,
+      rate: PropTypes.number,
+    }),
     delta: PropTypes.shape({
       attendeesDiff: PropTypes.number.isRequired,
       rateDiff: PropTypes.number.isRequired,

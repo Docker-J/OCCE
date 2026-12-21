@@ -22,16 +22,62 @@ export const getCognitoUserAttributes = async (c) => {
   }
 };
 
-// Helper to extract assigned gardens for a user from JWT token or Cognito attributes
+export const EXCLUDED_ATTENDANCE_GARDEN_NAMES = new Set(["온라인", "교역자"]);
+export const UNASSIGNED_GARDEN_NAME = "미배정";
+
+// Helper to extract assigned gardens for a user from D1 (leader/sub-leader) merged with Cognito custom:garden
 export const getUserAssignedGardens = async (c, user) => {
+  const assignedSet = new Set();
+  const db = c.env?.DB;
+
+  if (db && user?.sub) {
+    try {
+      const res = await db
+        .prepare(
+          `SELECT DISTINCT g.name
+           FROM gardens g
+           JOIN church_members cm ON cm.cognito_sub = ? AND cm.status != 'REMOVED'
+           WHERE g.is_active = 1
+             AND (
+               g.leader_member_id = cm.id
+               OR EXISTS (
+                 SELECT 1 FROM garden_sub_leaders gsl
+                 WHERE gsl.garden_id = g.id AND gsl.member_id = cm.id
+               )
+             )
+           ORDER BY g.order_num, g.id`,
+        )
+        .bind(user.sub)
+        .all();
+
+      for (const row of res?.results || []) {
+        const name = (row.name || "").trim();
+        if (name && !EXCLUDED_ATTENDANCE_GARDEN_NAMES.has(name)) {
+          assignedSet.add(name);
+        }
+      }
+    } catch (err) {
+      console.warn("Failed to query assigned gardens from D1:", err);
+    }
+  }
+
+  let cognitoGardens = [];
   if (user && user["custom:garden"]) {
-    return user["custom:garden"].split(",").map((g) => g.trim()).filter(Boolean);
+    cognitoGardens = user["custom:garden"].split(",").map((g) => g.trim()).filter(Boolean);
+  } else if (assignedSet.size === 0) {
+    const attrs = await getCognitoUserAttributes(c);
+    if (attrs && attrs["custom:garden"]) {
+      cognitoGardens = attrs["custom:garden"].split(",").map((g) => g.trim()).filter(Boolean);
+    }
   }
-  const attrs = await getCognitoUserAttributes(c);
-  if (attrs && attrs["custom:garden"]) {
-    return attrs["custom:garden"].split(",").map((g) => g.trim()).filter(Boolean);
+
+  for (const name of cognitoGardens) {
+    if (name && !EXCLUDED_ATTENDANCE_GARDEN_NAMES.has(name)) {
+      assignedSet.add(name);
+    }
   }
-  return [];
+
+  return [...assignedSet];
 };
 
 // In-memory cache for garden subfolder IDs (10 minutes TTL): key = gardenName -> folderId

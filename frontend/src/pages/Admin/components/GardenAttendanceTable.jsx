@@ -169,6 +169,7 @@ GardenAttendanceTableRow.propTypes = {
 
 const GardenAttendanceTable = ({
   stats: statsProp,
+  unassignedStat: unassignedStatProp,
   sortField: sortFieldProp,
   sortDirection: sortDirectionProp,
   onSort: onSortProp,
@@ -177,6 +178,7 @@ const GardenAttendanceTable = ({
   const ctx = useAttendanceDashboardContext();
 
   const stats = statsProp ?? ctx?.state?.sortedGardenStats ?? [];
+  const unassignedStat = unassignedStatProp ?? ctx?.state?.unassignedStat ?? null;
   const sortField = sortFieldProp ?? ctx?.state?.sortField ?? "gardenName";
   const sortDirection =
     sortDirectionProp ?? ctx?.state?.sortDirection ?? "asc";
@@ -185,13 +187,14 @@ const GardenAttendanceTable = ({
     onOpenDetailProp ?? ctx?.actions?.handleOpenDetailModal;
 
   return (
-    <Card
-      sx={{
-        borderRadius: "16px",
-        border: "1px solid rgba(0, 0, 0, 0.08)",
-        boxShadow: "0 4px 20px rgba(0, 0, 0, 0.03)",
-      }}
-    >
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+      <Card
+        sx={{
+          borderRadius: "16px",
+          border: "1px solid rgba(0, 0, 0, 0.08)",
+          boxShadow: "0 4px 20px rgba(0, 0, 0, 0.03)",
+        }}
+      >
       <CardContent sx={{ p: 0 }}>
         <Box sx={{ p: 2.5, pb: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <Typography variant="h6" sx={{ fontWeight: 800, color: "#1e293b" }}>
@@ -280,11 +283,102 @@ const GardenAttendanceTable = ({
         </TableContainer>
       </CardContent>
     </Card>
+
+    {unassignedStat && (
+      <Card
+        sx={{
+          borderRadius: "16px",
+          border: "1px solid #e2e8f0",
+          backgroundColor: "#ffffff",
+          boxShadow: "0 2px 12px rgba(15, 23, 42, 0.03)",
+        }}
+      >
+        <CardContent sx={{ p: 0 }}>
+          <Box
+            sx={{
+              p: 2.5,
+              pb: 1.5,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 1,
+            }}
+          >
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography variant="h6" sx={{ fontWeight: 800, color: "#475569" }}>
+                미배정 교인 출석 현황
+              </Typography>
+              <Chip
+                label="별도 집계"
+                size="small"
+                sx={{
+                  height: 22,
+                  fontSize: "0.72rem",
+                  fontWeight: 700,
+                  backgroundColor: "#f1f5f9",
+                  color: "#64748b",
+                  border: "1px solid #e2e8f0",
+                }}
+              />
+            </Box>
+            <Typography variant="body2" sx={{ color: "#64748b", fontWeight: 500 }}>
+              정원 보고율 집계 제외
+            </Typography>
+          </Box>
+
+          <TableContainer>
+            <Table sx={{ minWidth: 650 }}>
+              <TableHead sx={{ backgroundColor: "#f8fafc" }}>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 700, color: "#64748b", py: 1.5, width: 110 }}>
+                    보고 상태
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#64748b", py: 1.5 }}>
+                    구분
+                  </TableCell>
+                  <TableCell align="center" sx={{ fontWeight: 700, color: "#64748b", py: 1.5 }}>
+                    총원
+                  </TableCell>
+                  <TableCell align="center" sx={{ fontWeight: 700, color: "#64748b", py: 1.5 }}>
+                    출석
+                  </TableCell>
+                  <TableCell align="center" sx={{ fontWeight: 700, color: "#64748b", py: 1.5 }}>
+                    결석
+                  </TableCell>
+                  <TableCell align="center" sx={{ fontWeight: 700, color: "#64748b", py: 1.5, minWidth: 160 }}>
+                    출석률
+                  </TableCell>
+                  <TableCell align="center" sx={{ fontWeight: 700, color: "#64748b", py: 1.5, width: 100 }}>
+                    상세
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                <GardenAttendanceTableRow
+                  stat={unassignedStat}
+                  onOpenDetail={() => onOpenDetail("미배정")}
+                />
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </CardContent>
+      </Card>
+    )}
+    </Box>
   );
 };
 
 GardenAttendanceTable.propTypes = {
   stats: PropTypes.array,
+  unassignedStat: PropTypes.shape({
+    gardenName: PropTypes.string.isRequired,
+    reported: PropTypes.bool.isRequired,
+    total: PropTypes.number.isRequired,
+    attended: PropTypes.number.isRequired,
+    absent: PropTypes.number.isRequired,
+    rate: PropTypes.number.isRequired,
+  }),
   sortField: PropTypes.string,
   sortDirection: PropTypes.string,
   onSort: PropTypes.func,

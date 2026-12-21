@@ -4,7 +4,6 @@
  */
 
 import PropTypes from "prop-types";
-import { format } from "date-fns";
 import {
   Box,
   Card,
@@ -16,25 +15,8 @@ import {
 import ArrowBackIosNewIcon from "@mui/icons-material/ArrowBackIosNew";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import RefreshIcon from "@mui/icons-material/Refresh";
-import ButtonDatePicker from "../../../common/ButtonDatePicker";
+import ButtonSundayPicker from "../../../common/ButtonSundayPicker";
 import { useAttendanceDashboardContext } from "../AdminDashboardContexts";
-
-const parseYmdToLocalDate = (dateStr) => {
-  if (!dateStr || typeof dateStr !== "string") return null;
-  const [y, m, d] = dateStr.split("-");
-  const year = Number(y);
-  const monthIdx = Number(m) - 1;
-  const day = Number(d);
-  if (
-    !Number.isInteger(year) ||
-    !Number.isInteger(monthIdx) ||
-    !Number.isInteger(day)
-  ) {
-    return null;
-  }
-  const parsed = new Date(year, monthIdx, day);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-};
 
 const AttendanceWeekNavigator = ({
   selectedDate: selectedDateProp,
@@ -63,12 +45,11 @@ const AttendanceWeekNavigator = ({
   const onRefresh =
     onRefreshProp ?? (() => ctx?.actions?.fetchData?.(true));
 
-  const availableDateSet = new Set(availableDates);
   const sortedDates = [...availableDates].sort();
-  const minDate = sortedDates.length > 0 ? parseYmdToLocalDate(sortedDates[0]) : undefined;
+  const minDate = sortedDates.length > 0 ? sortedDates[0] : undefined;
   const maxDate =
     sortedDates.length > 0
-      ? parseYmdToLocalDate(sortedDates[sortedDates.length - 1])
+      ? sortedDates[sortedDates.length - 1]
       : undefined;
 
   return (
@@ -111,19 +92,15 @@ const AttendanceWeekNavigator = ({
             </span>
           </Tooltip>
 
-          <ButtonDatePicker
-            iconPosition="start"
-            value={parseYmdToLocalDate(selectedDate)}
+          <ButtonSundayPicker
+            value={selectedDate}
+            availableDates={availableDates}
             minDate={minDate}
             maxDate={maxDate}
             disabled={loading || refreshing || availableDates.length === 0}
-            disableDate={(date) => !availableDateSet.has(format(date, "yyyy-MM-dd"))}
-            onChange={(newDate) => {
-              if (newDate && !Number.isNaN(newDate.getTime())) {
-                const next = format(newDate, "yyyy-MM-dd");
-                if (availableDateSet.has(next)) {
-                  onDateChange?.(next);
-                }
+            onChange={(next) => {
+              if (next) {
+                onDateChange?.(next);
               }
             }}
             buttonSx={{

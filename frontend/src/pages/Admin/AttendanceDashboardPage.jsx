@@ -38,7 +38,7 @@ const AttendanceDashboardPage = () => {
               mt: "8px",
             }}
           >
-            구글 드라이브 주간 출석부의 실시간 출석 현황과 통계를 분석합니다.
+            주간 출석부의 실시간 출석 현황과 통계를 분석합니다.
           </Typography>
         </div>
       </div>

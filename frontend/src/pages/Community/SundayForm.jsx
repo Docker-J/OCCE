@@ -162,7 +162,7 @@ const SundayForm = ({
             </Typography>
             <Typography variant="body2" sx={{ color: "#666", mb: 2 }}>
               결석한 교인별로 사유(예: 개인 여행, 감기 몸살, 출장 등)를
-              적어주시면 구글 시트에 메모로 기록됩니다.
+              적어주시면 함께 기록됩니다.
             </Typography>
             <Grid container spacing={2}>
               {absentees.map((name) => (

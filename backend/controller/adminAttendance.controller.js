@@ -1,172 +1,255 @@
 import {
-  getSheetsClient,
-  getDriveClient,
-  findDriveFileId,
-} from "../api/googleClients.js";
+  EXCLUDED_ATTENDANCE_GARDEN_NAMES,
+  UNASSIGNED_GARDEN_NAME,
+} from "./attendance.helpers.js";
+
+const WEEKDAY_TO_DAYS_FROM_SUNDAY = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+const getLatestEdmontonSunday = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Edmonton",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+  }).formatToParts(new Date());
+
+  const map = {};
+  for (const p of parts) {
+    map[p.type] = p.value;
+  }
+
+  const daysBack = WEEKDAY_TO_DAYS_FROM_SUNDAY[map.weekday] ?? 0;
+  const dt = new Date(
+    Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day) - daysBack),
+  );
+  return dt.toISOString().slice(0, 10);
+};
+
+const computeGardenStat = (garden, report, agg, currentActiveCount) => {
+  const reported = Boolean(report?.reported);
+  let total = 0;
+
+  if (reported) {
+    total = report.total_members_snapshot || agg?.record_count || 0;
+  } else if (report && report.total_members_snapshot > 0) {
+    total = report.total_members_snapshot;
+  } else {
+    total = currentActiveCount || 0;
+  }
+
+  const attended = reported
+    ? agg
+      ? Number(agg.present_count) || 0
+      : Number(report.attendee_count_snapshot) || 0
+    : Number(agg?.present_count) || 0;
+
+  const absent = Math.max(0, total - attended);
+  const rate = total > 0 ? Math.round((attended / total) * 1000) / 10 : 0;
+
+  return {
+    gardenName: garden.name,
+    reported,
+    total,
+    attended,
+    absent,
+    rate,
+    selfCheckedCount: Number(agg?.self_present_count) || 0,
+  };
+};
 
 /**
- * Controller to fetch all recent weekly attendance statistics and trends for the Admin Dashboard
- * GET /api/admin/attendance/summary (No query string needed)
+ * Controller to fetch recent weekly attendance statistics and trends from D1
+ * GET /api/admin/attendance/summary
  */
 export const getAttendanceStatsController = async (c) => {
   try {
-    const env = c.env;
-    const folderId = env.DRIVE_WEEKLY_FOLDER_ID;
-
-    if (!folderId) {
+    const db = c.env?.DB;
+    if (!db) {
       return c.json(
         {
           error: "ConfigError",
-          message: "주간 출석부 드라이브 폴더 ID(DRIVE_WEEKLY_FOLDER_ID)가 설정되지 않았습니다.",
+          message: "데이터베이스(DB)가 설정되지 않았습니다.",
         },
         500,
       );
     }
 
-    const drive = getDriveClient(env);
-    const sheets = getSheetsClient(env);
+    const excludedNames = [...EXCLUDED_ATTENDANCE_GARDEN_NAMES];
+    const excludedPlaceholders = excludedNames.map(() => "?").join(", ");
 
-    // 1. List weekly attendance spreadsheets from Google Shared Drive folder
-    const searchResponse = await drive.files.list({
-      q: `'${folderId}' in parents and trashed = false`,
-      spaces: "drive",
-      fields: "files(id, name, createdTime)",
-      supportsAllDrives: true,
-      includeItemsFromAllDrives: true,
-      orderBy: "name desc",
-      pageSize: 20,
-    });
+    const [datesRes, gardensRes, activeCountsRes] = await Promise.all([
+      db
+        .prepare(
+          `SELECT date FROM sunday_garden_reports
+           UNION
+           SELECT date FROM sunday_attendance_records
+           ORDER BY date DESC
+           LIMIT 24`,
+        )
+        .all(),
+      db
+        .prepare(
+          `SELECT id, name, order_num
+           FROM gardens
+           WHERE is_active = 1
+             AND name NOT IN (${excludedPlaceholders})
+           ORDER BY order_num ASC, id ASC`,
+        )
+        .bind(...excludedNames)
+        .all(),
+      db
+        .prepare(
+          `SELECT COALESCE(cm.custom_garden_id, h.garden_id) AS garden_id,
+                  COUNT(*) AS cnt
+           FROM church_members cm
+           JOIN households h ON h.id = cm.household_id
+           WHERE cm.status = 'ACTIVE'
+           GROUP BY garden_id`,
+        )
+        .all(),
+    ]);
 
-    const weeklyFiles = (searchResponse.data.files || []).filter((f) =>
-      f.name && f.name.startsWith("OCCE_정원출석부_"),
-    );
+    const latestSundayStr = getLatestEdmontonSunday();
+    const dateSet = new Set((datesRes?.results || []).map((r) => r.date).filter(Boolean));
+    dateSet.add(latestSundayStr);
+    const targetDates = [...dateSet].sort((a, b) => b.localeCompare(a)).slice(0, 24);
 
-    if (weeklyFiles.length === 0) {
-      return c.json({
-        weeks: [],
-        trend: [],
-      });
+    const allGardens = gardensRes?.results || [];
+    const operatingGardens = allGardens.filter((g) => g.name !== UNASSIGNED_GARDEN_NAME);
+    const unassignedGarden = allGardens.find((g) => g.name === UNASSIGNED_GARDEN_NAME) || null;
+
+    const currentActiveMap = new Map();
+    for (const row of activeCountsRes?.results || []) {
+      currentActiveMap.set(row.garden_id, Number(row.cnt) || 0);
     }
 
-    // Process up to 8 recent weeks in parallel
-    const targetFiles = weeklyFiles.slice(0, 8);
+    const datePlaceholders = targetDates.map(() => "?").join(", ");
+    const [reportsRes, aggRes] = await Promise.all([
+      db
+        .prepare(
+          `SELECT date, garden_id, reported,
+                  total_members_snapshot, attendee_count_snapshot, absentee_count_snapshot
+           FROM sunday_garden_reports
+           WHERE date IN (${datePlaceholders})`,
+        )
+        .bind(...targetDates)
+        .all(),
+      db
+        .prepare(
+          `SELECT date, garden_id,
+                  COUNT(*) AS record_count,
+                  SUM(is_present) AS present_count,
+                  SUM(CASE WHEN is_present = 1 AND source IN ('SELF_NFC', 'SELF_GPS', 'SELF_QR', 'FAMILY') THEN 1 ELSE 0 END) AS self_present_count
+           FROM sunday_attendance_records
+           WHERE date IN (${datePlaceholders})
+           GROUP BY date, garden_id`,
+        )
+        .bind(...targetDates)
+        .all(),
+    ]);
 
-    const parsedWeeks = await Promise.all(
-      targetFiles.map(async (file, index) => {
-        const date = file.name.replace("OCCE_정원출석부_", "").trim();
-        const kvKey = `admin_att_summary_${file.id}`;
+    const reportMap = new Map();
+    for (const r of reportsRes?.results || []) {
+      reportMap.set(`${r.date}::${r.garden_id}`, r);
+    }
 
-        if (index > 0 && env.weeklyupdate_kv) {
-          try {
-            const cached = await env.weeklyupdate_kv.get(kvKey, "json");
-            if (cached) {
-              return cached;
-            }
-          } catch (kvErr) {
-            console.warn(`Failed to read KV cache for ${kvKey}:`, kvErr);
-          }
+    const aggMap = new Map();
+    for (const a of aggRes?.results || []) {
+      aggMap.set(`${a.date}::${a.garden_id}`, a);
+    }
+
+    const weeks = targetDates.map((date) => {
+      let operatingTotalMembers = 0;
+      let operatingTotalAttendees = 0;
+      let operatingTotalAbsentees = 0;
+      let reportedGardensCount = 0;
+      const gardenStats = [];
+      const unreportedGardens = [];
+
+      for (const garden of operatingGardens) {
+        const key = `${date}::${garden.id}`;
+        const stat = computeGardenStat(
+          garden,
+          reportMap.get(key),
+          aggMap.get(key),
+          currentActiveMap.get(garden.id) || 0,
+        );
+
+        operatingTotalMembers += stat.total;
+        operatingTotalAttendees += stat.attended;
+        operatingTotalAbsentees += stat.absent;
+
+        if (stat.reported) {
+          reportedGardensCount += 1;
+        } else {
+          unreportedGardens.push(garden.name);
         }
 
-        try {
-          const summaryResponse = await sheets.spreadsheets.values.get({
-            spreadsheetId: file.id,
-            range: "'종합통계'!A:F",
-            valueRenderOption: "UNFORMATTED_VALUE",
-          });
+        gardenStats.push(stat);
+      }
 
-          const rows = (summaryResponse.data.values || []).slice(1);
-          let totalMembers = 0;
-          let totalAttendees = 0;
-          let totalAbsentees = 0;
-          let reportedGardensCount = 0;
-          const gardenStats = [];
-          const unreportedGardens = [];
+      const unassigned = unassignedGarden
+        ? computeGardenStat(
+            unassignedGarden,
+            reportMap.get(`${date}::${unassignedGarden.id}`),
+            aggMap.get(`${date}::${unassignedGarden.id}`),
+            currentActiveMap.get(unassignedGarden.id) || 0,
+          )
+        : null;
 
-          for (const row of rows) {
-            const gardenName = (row[1] || "").toString().trim();
-            if (!gardenName) continue;
+      const includeUnassignedInTotals = Boolean(
+        unassigned && (unassigned.reported || unassigned.attended > 0),
+      );
+      const totalMembers = includeUnassignedInTotals
+        ? operatingTotalMembers + unassigned.total
+        : operatingTotalMembers;
+      const totalAttendees = includeUnassignedInTotals
+        ? operatingTotalAttendees + unassigned.attended
+        : operatingTotalAttendees;
+      const totalAbsentees = Math.max(0, totalMembers - totalAttendees);
 
-            const reported = Boolean(
-              row[0] === true || row[0] === "TRUE" || row[0] === "true",
-            );
-            const total = Number(row[2]) || 0;
-            const attended = Number(row[3]) || 0;
-            const absent = Number(row[4]) || 0;
-            const rate =
-              total > 0 ? Math.round((attended / total) * 1000) / 10 : 0;
+      const totalGardensCount = operatingGardens.length;
+      const reportingRate =
+        totalGardensCount > 0
+          ? Math.round((reportedGardensCount / totalGardensCount) * 1000) / 10
+          : 0;
+      const overallAttendanceRate =
+        totalMembers > 0
+          ? Math.round((totalAttendees / totalMembers) * 1000) / 10
+          : 0;
 
-            totalMembers += total;
-            totalAttendees += attended;
-            totalAbsentees += absent;
+      return {
+        date,
+        summary: {
+          totalMembers,
+          totalAttendees,
+          totalAbsentees,
+          overallAttendanceRate,
+          operatingTotalMembers,
+          operatingTotalAttendees,
+          reportedGardensCount,
+          totalGardensCount,
+          reportingRate,
+          unreportedGardens,
+          unassigned,
+        },
+        gardenStats,
+        unassigned,
+      };
+    });
 
-            if (reported) {
-              reportedGardensCount++;
-            } else {
-              unreportedGardens.push(gardenName);
-            }
-
-            gardenStats.push({
-              gardenName,
-              reported,
-              total,
-              attended,
-              absent,
-              rate,
-            });
-          }
-
-          const totalGardensCount = gardenStats.length;
-          const reportingRate =
-            totalGardensCount > 0
-              ? Math.round((reportedGardensCount / totalGardensCount) * 1000) / 10
-              : 0;
-          const overallAttendanceRate =
-            totalMembers > 0
-              ? Math.round((totalAttendees / totalMembers) * 1000) / 10
-              : 0;
-
-          const weekSummary = {
-            date,
-            summary: {
-              totalMembers,
-              totalAttendees,
-              totalAbsentees,
-              overallAttendanceRate,
-              reportedGardensCount,
-              totalGardensCount,
-              reportingRate,
-              unreportedGardens,
-            },
-            gardenStats,
-          };
-
-          if (index > 0 && env.weeklyupdate_kv) {
-            try {
-              // index 1-3 (recent month): 1 day TTL (with instant invalidation on attendance submit)
-              // index 4+ (older than month, finalized): 70 days TTL (auto-cleaned by Cloudflare after 10 weeks)
-              const ttlSeconds = index <= 3 ? 86400 : 86400 * 70;
-              await env.weeklyupdate_kv.put(kvKey, JSON.stringify(weekSummary), {
-                expirationTtl: ttlSeconds,
-              });
-            } catch (kvPutErr) {
-              console.warn(`Failed to put KV cache for ${kvKey}:`, kvPutErr);
-            }
-          }
-
-          return weekSummary;
-        } catch (err) {
-          console.warn(`Failed to parse file ${file.name}:`, err);
-          return null;
-        }
-      }),
-    );
-
-    const validWeeks = parsedWeeks.filter(Boolean);
-
-    // Calculate delta (comparison against previous older week)
-    for (let i = 0; i < validWeeks.length; i++) {
-      const current = validWeeks[i];
-      const prev = validWeeks[i + 1];
+    for (let i = 0; i < weeks.length; i++) {
+      const current = weeks[i];
+      const prev = weeks[i + 1];
       if (prev) {
         current.summary.delta = {
           attendeesDiff:
@@ -183,9 +266,8 @@ export const getAttendanceStatsController = async (c) => {
       }
     }
 
-    // Chronological trend for chart (oldest to newest)
-    const trend = validWeeks
-      .slice()
+    const trend = weeks
+      .slice(0, 12)
       .reverse()
       .map((w) => ({
         date: w.date,
@@ -198,7 +280,7 @@ export const getAttendanceStatsController = async (c) => {
       }));
 
     return c.json({
-      weeks: validWeeks,
+      weeks,
       trend,
     });
   } catch (error) {
@@ -214,19 +296,17 @@ export const getAttendanceStatsController = async (c) => {
 };
 
 /**
- * Controller to fetch detailed member attendance and absence reasons for a specific garden
+ * Controller to fetch detailed member attendance and absence reasons for a specific garden from D1
  * GET /api/admin/attendance/gardens/:gardenName/:date
  */
 export const getGardenAttendanceDetailController = async (c) => {
   try {
-    const env = c.env;
-    const folderId = env.DRIVE_WEEKLY_FOLDER_ID;
-
-    if (!folderId) {
+    const db = c.env?.DB;
+    if (!db) {
       return c.json(
         {
           error: "ConfigError",
-          message: "주간 출석부 드라이브 폴더 ID(DRIVE_WEEKLY_FOLDER_ID)가 설정되지 않았습니다.",
+          message: "데이터베이스(DB)가 설정되지 않았습니다.",
         },
         500,
       );
@@ -246,112 +326,105 @@ export const getGardenAttendanceDetailController = async (c) => {
       );
     }
 
-    const drive = getDriveClient(env);
-    const sheets = getSheetsClient(env);
-    const fileName = `OCCE_정원출석부_${date}`;
-
-    // Find the weekly file in Shared Drive (with caching)
-    const weeklySpreadsheetId = await findDriveFileId(drive, folderId, fileName);
-    if (!weeklySpreadsheetId) {
-      return c.json(
-        {
-          error: "NotFound",
-          message: `${date} 주일 출석부 파일을 찾을 수 없습니다.`,
-        },
-        404,
-      );
-    }
-
-    // Fetch '종합통계' and `${gardenName}` tab row data in one batch call
-    let sheetResp;
-    try {
-      sheetResp = await sheets.spreadsheets.get({
-        spreadsheetId: weeklySpreadsheetId,
-        ranges: ["'종합통계'!A:B", `'${gardenName}'!A:B`],
-        fields:
-          "sheets(properties(title),data(rowData(values(userEnteredValue,formattedValue,note))))",
-      });
-    } catch (err) {
-      console.warn(`Tab ${gardenName} get error:`, err);
+    if (EXCLUDED_ATTENDANCE_GARDEN_NAMES.has(gardenName)) {
       return c.json(
         {
           error: "GardenNotFound",
-          message: `'${gardenName}' 정원 탭을 출석부에서 찾을 수 없습니다.`,
+          message: `'${gardenName}' 정원은 출석 통계 대상이 아닙니다.`,
         },
         404,
       );
     }
 
-    const sheetsList = sheetResp.data.sheets || [];
-    const summarySheet = sheetsList.find(
-      (s) => s.properties?.title === "종합통계",
-    );
-    const gardenSheet = sheetsList.find(
-      (s) => s.properties?.title === gardenName,
-    );
+    const garden = await db
+      .prepare("SELECT id, name FROM gardens WHERE name = ? AND is_active = 1 LIMIT 1")
+      .bind(gardenName)
+      .first();
 
-    if (!gardenSheet) {
+    if (!garden) {
       return c.json(
         {
           error: "GardenNotFound",
-          message: `'${gardenName}' 정원 탭을 찾을 수 없습니다.`,
+          message: `'${gardenName}' 정원을 찾을 수 없습니다.`,
         },
         404,
       );
     }
 
-    // Determine reported status from '종합통계'
-    let isReported = false;
-    if (summarySheet) {
-      const summaryRows = summarySheet.data?.[0]?.rowData || [];
-      for (let i = 1; i < summaryRows.length; i++) {
-        const cells = summaryRows[i]?.values || [];
-        const gName = cells[1]?.formattedValue?.trim();
-        if (gName === gardenName) {
-          const val =
-            cells[0]?.userEnteredValue?.boolValue ?? cells[0]?.formattedValue;
-          isReported = val === true || val === "TRUE" || val === "true";
-          break;
-        }
-      }
-    }
+    const [reportRow, recordsRes] = await Promise.all([
+      db
+        .prepare(
+          `SELECT reported, submitted_by, submitted_at
+           FROM sunday_garden_reports
+           WHERE date = ? AND garden_id = ?
+           LIMIT 1`,
+        )
+        .bind(date, garden.id)
+        .first(),
+      db
+        .prepare(
+          `SELECT member_id, member_name, is_present, absence_reason, source
+           FROM sunday_attendance_records
+           WHERE date = ? AND garden_id = ?
+           ORDER BY id ASC`,
+        )
+        .bind(date, garden.id)
+        .all(),
+    ]);
 
-    // Extract members, attendees, absentees, and absence notes
-    const rowData = gardenSheet.data?.[0]?.rowData || [];
+    const isReported = Boolean(reportRow?.reported);
+    const records = recordsRes?.results || [];
+
     const allMembers = [];
     const attendees = [];
     const absentees = [];
     const absenceReasons = {};
 
-    rowData.forEach((row) => {
-      const cells = row.values || [];
-      const memberName =
-        cells[0]?.userEnteredValue?.stringValue ||
-        cells[0]?.formattedValue?.trim();
-
-      if (!memberName || memberName === "이름" || memberName === "성명") {
-        return;
-      }
-
-      allMembers.push(memberName);
-      const isPresent = cells[1]?.userEnteredValue?.boolValue ?? false;
-      const note = cells[1]?.note?.trim() || "";
-
-      if (isPresent) {
-        attendees.push(memberName);
-      } else {
-        absentees.push(memberName);
-        if (note) {
-          absenceReasons[memberName] = note;
+    if (records.length > 0) {
+      for (const r of records) {
+        allMembers.push(r.member_name);
+        const note = (r.absence_reason || "").trim();
+        if (r.is_present === 1) {
+          attendees.push(r.member_name);
+        } else {
+          absentees.push(r.member_name);
+          if (note) {
+            absenceReasons[r.member_name] = note;
+          }
         }
       }
-    });
+    } else {
+      const rosterRes = await db
+        .prepare(
+          `SELECT cm.name
+           FROM church_members cm
+           JOIN households h ON h.id = cm.household_id
+           WHERE cm.status = 'ACTIVE'
+             AND COALESCE(cm.custom_garden_id, h.garden_id) = ?
+           ORDER BY h.id ASC,
+             CASE cm.relationship
+               WHEN 'HEAD' THEN 1
+               WHEN 'SPOUSE' THEN 2
+               WHEN 'PARENT' THEN 3
+               WHEN 'CHILD' THEN 4
+               ELSE 5
+             END ASC,
+             cm.name ASC`,
+        )
+        .bind(garden.id)
+        .all();
+
+      for (const m of rosterRes?.results || []) {
+        allMembers.push(m.name);
+        absentees.push(m.name);
+      }
+    }
 
     const total = allMembers.length;
     const rate = total > 0 ? Math.round((attendees.length / total) * 1000) / 10 : 0;
 
     return c.json({
-      gardenName,
+      gardenName: garden.name,
       date,
       reported: isReported,
       total,
@@ -360,6 +433,8 @@ export const getGardenAttendanceDetailController = async (c) => {
       attendees,
       absentees,
       absenceReasons,
+      submittedBy: reportRow?.submitted_by || "",
+      submittedAt: reportRow?.submitted_at || null,
     });
   } catch (error) {
     console.error("getGardenAttendanceDetailController Error:", error);

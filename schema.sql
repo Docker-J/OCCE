@@ -220,18 +220,57 @@ CREATE TABLE IF NOT EXISTS visitation_records (
 CREATE INDEX IF NOT EXISTS idx_visitations_timeline
 ON visitation_records(household_id, visit_date DESC);
 
-CREATE TABLE IF NOT EXISTS sunday_attendance_reports (
+CREATE TABLE IF NOT EXISTS sunday_garden_reports (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
   garden_id INTEGER NOT NULL,
-  report_date DATE NOT NULL,
-  submitter_member_id INTEGER,
-  attendees_count INTEGER NOT NULL DEFAULT 0,
-  absentees_count INTEGER NOT NULL DEFAULT 0,
-  notes TEXT,
-  UNIQUE (garden_id, report_date),
-  FOREIGN KEY (garden_id) REFERENCES gardens(id) ON DELETE CASCADE,
-  FOREIGN KEY (submitter_member_id) REFERENCES church_members(id) ON DELETE SET NULL
+  garden_name TEXT NOT NULL,
+  reported INTEGER NOT NULL DEFAULT 0,
+  total_members_snapshot INTEGER NOT NULL DEFAULT 0,
+  attendee_count_snapshot INTEGER NOT NULL DEFAULT 0,
+  absentee_count_snapshot INTEGER NOT NULL DEFAULT 0,
+  submitted_by TEXT DEFAULT '',
+  submitted_at TEXT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (date, garden_id),
+  FOREIGN KEY (garden_id) REFERENCES gardens(id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_sunday_garden_reports_date
+  ON sunday_garden_reports(date DESC, garden_id);
+
+CREATE TABLE IF NOT EXISTS sunday_attendance_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  garden_id INTEGER NOT NULL,
+  member_id INTEGER NULL,
+  member_name TEXT NOT NULL,
+  department_snapshot TEXT NULL,
+  is_present INTEGER NOT NULL DEFAULT 0,
+  absence_reason TEXT DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'LEADER'
+    CHECK (source IN ('LEADER', 'SELF_NFC', 'SELF_GPS', 'SELF_QR', 'FAMILY', 'MIGRATED')),
+  checked_in_by_member_id INTEGER NULL,
+  checked_in_at TEXT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (garden_id) REFERENCES gardens(id) ON DELETE CASCADE,
+  FOREIGN KEY (member_id) REFERENCES church_members(id) ON DELETE SET NULL,
+  FOREIGN KEY (checked_in_by_member_id) REFERENCES church_members(id) ON DELETE SET NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sunday_att_date_member
+  ON sunday_attendance_records(date, member_id)
+  WHERE member_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sunday_att_date_legacy_name
+  ON sunday_attendance_records(date, garden_id, member_name)
+  WHERE member_id IS NULL;
+CREATE INDEX IF NOT EXISTS idx_sunday_att_date_garden
+  ON sunday_attendance_records(date DESC, garden_id);
+CREATE INDEX IF NOT EXISTS idx_sunday_att_member_date
+  ON sunday_attendance_records(member_id, date DESC)
+  WHERE member_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS gathering_reports (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

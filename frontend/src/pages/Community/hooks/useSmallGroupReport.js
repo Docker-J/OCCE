@@ -35,6 +35,7 @@ export const useSmallGroupReport = () => {
   const [isStaff, setIsStaff] = useState(false);
   const [assignedGarden, setAssignedGarden] = useState(null);
   const [gardens, setGardens] = useState({});
+  const [gardenMembers, setGardenMembers] = useState({});
   const [selectedGarden, setSelectedGarden] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [checkedMembers, setCheckedMembers] = useState({});
@@ -159,6 +160,7 @@ export const useSmallGroupReport = () => {
       setIsStaff(data.isStaff);
       setAssignedGarden(data.assignedGarden);
       setGardens(data.gardens || {});
+      setGardenMembers(data.gardenMembers || {});
 
       const gardenNames = Object.keys(data.gardens || {});
       if (gardenNames.length > 0) {
@@ -451,12 +453,27 @@ export const useSmallGroupReport = () => {
 
         submit({ reportType, payload }, { method: "post", encType: "application/json" });
       } else {
+        const structuredMembers = gardenMembers[selectedGarden] || [];
+        const records =
+          structuredMembers.length > 0
+            ? structuredMembers.map((m) => {
+                const isPresent = checkedMembers[m.name] !== false;
+                return {
+                  memberId: m.id,
+                  memberName: m.name,
+                  isPresent,
+                  absenceReason: isPresent ? "" : absenceReasons[m.name] || "",
+                };
+              })
+            : undefined;
+
         const payload = {
           date: selectedDate,
           gardenName: selectedGarden,
           attendees,
           absentees,
           absenceReasons,
+          ...(records ? { records } : {}),
         };
 
         submit({ reportType, payload }, { method: "post", encType: "application/json" });

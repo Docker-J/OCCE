@@ -213,7 +213,7 @@ const ReportStatusView = ({
           보고서를 제출하는 중입니다...
         </Typography>
         <Typography variant="body2" sx={{ color: "#666" }}>
-          잠시만 기다려 주세요. 구글 드라이브에 저장 중입니다.
+          잠시만 기다려 주세요. 보고서를 저장 중입니다.
         </Typography>
       </Box>
     );

@@ -1,6 +1,6 @@
 /**
  * @file AttendanceDashboard.jsx
- * @description 구글 드라이브 주간 출석부 실시간 출석 현황 및 통계 대시보드
+ * @description 주간 출석부 실시간 출석 현황 및 통계 대시보드
  * React 19 Context Provider (AttendanceDashboardProvider) 합성 구조 적용
  */
 
@@ -50,7 +50,7 @@ const AttendanceDashboardContent = () => {
       >
         <CircularProgress sx={{ color: "#FF6B00", mb: 2 }} />
         <Typography variant="body1" sx={{ color: "#666", fontWeight: 500 }}>
-          구글 드라이브 주간 출석부 데이터를 분석하고 있습니다...
+          주간 출석부 데이터를 불러오고 있습니다...
         </Typography>
       </Box>
     );
